@@ -62,12 +62,13 @@ accuracy and reliability rank detectors in nearly opposite orders---the
 strongest clean-text detectors (97--98\% TPR) lose half or more of their
 detection rate under a depth-2 paraphrase--translate pipeline, while a simple
 case perturbation drives the GPT-2 perplexity detector from 93.1\% to 0.4\%
-TPR; (2) evaluating attacked human text with threshold-free metrics,
-as prior benchmarks do, hides a false-accusation problem: at frozen deployed
-thresholds, false-positive rates change unevenly across writing registers and
-writer groups, reaching double digits for both learner and native comparison
-groups; related shifts also appear under gold or professional human editing,
-not only model-generated editing; and (3) native status alone does not explain
+TPR; (2) prior benchmarks argue that fixed low-FPR operating points are
+essential \citep{ayoobi2025shield} but transform only machine text; applying
+transformations symmetrically shows why this matters, as false-positive rates
+on \emph{human} writing change unevenly across registers and writer groups at
+frozen thresholds, reaching double digits for both learner and native
+comparison groups, with related shifts under gold or professional human
+editing rather than model-generated editing alone; and (3) native status alone does not explain
 the pattern: on topic-controlled prompt essays, \emph{native} writers are
 flagged most. This is consistent with, but does not by itself establish, a
 register/predictability account. We release the implementation, data recipes,
@@ -97,13 +98,34 @@ conclusion can depend on the metric: AUROC cannot localize false-accusation
 drift at a selected operating point, and our preliminary fixed-threshold
 analysis reveals movement hidden by the ranking summary.
 
+The case against AUROC-only reporting has already been made forcefully by
+SHIELD \citep{ayoobi2025shield}, which argues that modest false-positive rates
+are disqualifying in deployment, that detectors must be evaluated at
+predetermined thresholds, and that threshold \emph{stability} across scenarios
+is a first-class property; SHIELD combines a low-FPR-weighted AUROC with a
+stability term into a single non-compensatory score, and introduces a
+hardness-controllable ``humanification'' procedure. We adopt that position
+rather than restate it. Our departure is one of \emph{direction}: SHIELD's
+humanification transforms machine text to resemble human writing, and its
+fairness criterion concerns fair comparison \emph{between detectors}. We
+transform human text as well, and ask a complementary question that SHIELD's
+motivation raises but its measurements do not reach---SHIELD justifies the
+low-FPR requirement by observing that misclassifying legitimately authored
+student work is procedurally inequitable, yet we are not aware of a benchmark
+that measures that harm on real learner writing. That is the gap this paper
+addresses.
+
 % Para 3: what we do
 \stresstest{} evaluates \emph{reliability}, defined by four commitments:
 (i)~\textbf{metamorphic evaluation}: every transformation is a
 label-preserving metamorphic relation, so detector reliability is the
 violation rate of these relations, and transformations compose into realistic
-pipelines; (ii)~\textbf{threshold transfer}: thresholds are calibrated once,
-at 1\% FPR on clean human text, and never re-tuned per condition;
+pipelines; (ii)~\textbf{threshold transfer}: following the fixed-operating-point
+argument of \citet{ayoobi2025shield}, thresholds are calibrated once at 1\% FPR
+on held-out clean human text and never re-tuned per condition---we differ in
+using a deployment-style low-FPR operating point rather than
+Youden's-$J$-optimal thresholds, and in transferring a single frozen threshold
+across conditions rather than measuring the dispersion of re-optimized ones;
 (iii)~\textbf{symmetry}: every transformation is applied to human text too,
 and false-accusation rates are first-class metrics, stratified by writer
 proficiency (CEFR bands) and first-language background (ten countries);
@@ -111,28 +133,43 @@ proficiency (CEFR bands) and first-language background (ten countries);
 text preserves meaning (quality-adjusted evasion, \qaes).
 
 % Para 4: contributions list
-\noindent Our contributions:
+\noindent We do not claim novelty for fixed-threshold evaluation, low-FPR
+emphasis, threshold stability, or hardness-aware assessment: SHIELD
+\citep{ayoobi2025shield} established these for this task, and we build on them.
+Our contributions are:
 \begin{enumerate}
-  \item A reliability evaluation framework covering seven detector families
-        and fourteen evaluation conditions, including
-        composed pipelines and \emph{gold human editing}, with
+  \item \textbf{Symmetric transformation.} A framework in which every
+        transformation is applied to human as well as machine text, so evasion
+        and false accusation are measured under one protocol, across seven
+        detector families and fourteen conditions---including composed
+        heterogeneous pipelines and \emph{gold human editing} (real annotator
+        and professional corrections, not model-generated edits)---with
         document-clustered bootstrap inference throughout (\S\ref{sec:framework}).
-  \item A re-examination of the ``attacks on human text are harmless'' claim
-        \citep{wu2024detectrl}: at frozen thresholds, benign transformations
-        can move false-accusation rates several-fold, with heterogeneous
-        patterns across writing groups (\S\ref{sec:fairness}).
-  \item Evidence that false-accusation patterns vary with writing register:
-        non-native TOEFL-style writers and native writers of formulaic prompt
-        essays can both be flagged at elevated rates. We evaluate a
-        predictability-based account without treating it as causal
-        (\S\ref{sec:register}).
-  \item A hardness-aware analysis showing that example difficulty is
-        detector-mechanism-relative: a difficulty score predictive for
-        likelihood-based detectors anti-predicts for surface-feature
-        classifiers (\S\ref{sec:hardness}).
+  \item \textbf{False accusation measured on real learner writing.} A
+        re-examination of the ``attacks on human text are harmless'' claim
+        \citep{wu2024detectrl} at frozen thresholds, stratified by writer
+        proficiency (CEFR bands) and first-language background (ten learner
+        regions)---the demographic axis that SHIELD's deployment-equity
+        motivation invokes but does not measure (\S\ref{sec:fairness}).
+  \item \textbf{A register account of who is flagged.} Evidence that
+        false-accusation patterns vary with writing register: non-native
+        TOEFL-style writers and native writers of formulaic prompt essays can
+        both be flagged at elevated rates. We evaluate a predictability-based
+        account without treating it as causal (\S\ref{sec:register}).
+  \item \textbf{Detector-relative hardness.} Where SHIELD treats hardness as a
+        controllable knob on the transformation, we score difficulty
+        \emph{per example} from text-intrinsic signals plus a leave-one-out
+        detector committee, and find that difficulty so defined is
+        mechanism-relative: a score predictive for likelihood-based detectors
+        anti-predicts for surface-feature classifiers (\S\ref{sec:hardness}).
+  \item \textbf{Quality-conditioned evasion.} Evasion counted only when
+        per-example semantic preservation is measured rather than assumed by
+        construction (\qaes), with the validation status of that cutoff stated
+        explicitly (\S\ref{sec:qaes}, \S\ref{sec:limitations}).
   \item An auditable, consumer-GPU-scale implementation using open-weight
-        models, deterministic document splits, data recipes, generated summary
-        artifacts, and CI-tested research logic.
+        models, deterministic document splits with a held-out calibration
+        partition, data recipes, generated summary artifacts, and CI-tested
+        research logic.
 \end{enumerate}
 
 \section{Related Work}
@@ -143,10 +180,38 @@ benchmark (6.2M generations; 11 attacks applied singly to machine text;
 per-domain thresholds at fixed 5\% FPR). DetectRL \citep{wu2024detectrl}
 attacks human text (89.6k attacked human samples) but reports only AUROC/F1.
 MAGE \citep{li2024mage} and M4GT-Bench \citep{wang2024m4gt} cover
-generator/domain/language shift without a transformation axis. To our
-knowledge, no single benchmark jointly evaluates composed transformations,
-quality-conditioned evasion, hardness-stratified performance, and
-false-accusation drift at deployed thresholds.
+generator/domain/language shift without a transformation axis.
+
+\paragraph{Operating-point and hardness-aware evaluation.} SHIELD
+\citep{ayoobi2025shield} is the closest prior work and the foundation for our
+evaluation stance. It argues that AUROC is inadequate for deployment because it
+weights impractical high-FPR regions uniformly and cannot express threshold
+instability; it proposes W-AUROC (an exponentially low-FPR-weighted AUROC),
+SFD (stability as $\exp(-\lambda\sigma_{\mathrm{FPR}})$, the dispersion of
+Youden's-$J$ operating points across scenarios), and their non-compensatory
+product URSS. It also contributes a hardness-controllable humanification
+procedure---random meaning-preserving mutation, AI-flagged word swap, and a
+recursive humanification loop---driven by mutual-information-ranked vocabularies,
+and reports that zero-shot detectors degrade severely under all three. Related
+work from the same group studies synthesized-phrase robustness
+\citep{ayoobi2025esperanto} and signature erosion under iterative paraphrasing
+\citep{shahriar2025erosion}.
+
+We take SHIELD's premises as given. Three differences define our scope. First,
+\emph{direction of transformation}: SHIELD's humanification moves machine text
+toward human statistics, whereas we apply each transformation to human text as
+well, which is what makes false-accusation drift measurable at all. Second,
+\emph{sense of fairness}: SHIELD's fairness criterion concerns equitable
+comparison between detection methods; ours concerns disparity across writer
+populations, and its deployment-equity motivation---the undeserved penalization
+of legitimately authored student work---is precisely the harm we instrument on
+learner corpora. Third, \emph{locus of hardness}: SHIELD parameterizes hardness
+as the intensity of the applied transformation, while we score it per example
+and find it detector-relative (\S\ref{sec:hardness}). We are accordingly not
+aware of a benchmark that jointly evaluates composed heterogeneous
+transformations, quality-conditioned evasion, per-example hardness, and
+false-accusation drift stratified by writer group at a transferred operating
+point; we state this as a scoped observation rather than a priority claim.
 
 \paragraph{Attacks.} DIPPER \citep{krishna2023paraphrasing} showed paraphrase
 evades detectors (DetectGPT $70.3\%\!\to\!4.6\%$ at 1\% FPR---the operating

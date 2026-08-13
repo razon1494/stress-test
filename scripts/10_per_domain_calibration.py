@@ -2,9 +2,11 @@
 
 The pooled 1%-FPR threshold is dominated by whichever human register fills the
 calibration pool (Sec. 'Calibration-pool sensitivity' in the paper). Here each
-detector gets one threshold PER DOMAIN, calibrated on that domain's clean human
-scores (falling back to the pooled threshold when a domain has too few human
-docs), and every cached condition is re-evaluated at each record's own domain
+detector gets one threshold PER DOMAIN, calibrated on that domain's HELD-OUT
+calib-split human scores (results/cache/{detector}__calib.csv — disjoint from
+every evaluation record; see stress_test/data/splits.py rule 5), falling back
+to the pooled threshold when a domain has too few calibration docs. Every
+cached TEST condition is then re-evaluated at each record's own domain
 threshold. No model forwards — everything comes from results/cache/*.csv.
 
 Usage: python scripts/10_per_domain_calibration.py
@@ -36,26 +38,32 @@ def main() -> None:
     records = list(load_jsonl(Path(args.data) / "clean.jsonl"))
     doc_domain = {r.doc_id: r.domain for r in records}
 
-    conditions = sorted({p.stem.split("__", 1)[1] for p in cache.glob("*__*.csv")})
-    lines = ["# Per-Domain Calibration Sensitivity Analysis", "",
-             "> **Interpretation note.** Thresholds are estimated and evaluated on records "
-             "from the same dataset slices. This analysis measures sensitivity to the "
-             "calibration strategy; it is not an independently held-out estimate.", "",
+    conditions = sorted(
+        {p.stem.split("__", 1)[1] for p in cache.glob("*__*.csv")} - {"calib"}
+    )
+    lines = ["# Per-Domain Calibration Analysis", "",
+             "> **Held-out protocol.** Each domain's threshold is calibrated on the "
+             "`calib` split and evaluated on the disjoint `test` split — no document "
+             "is ever used for both (see `stress_test/data/splits.py`, rule 5). "
+             "Domains with too few calibration documents fall back to the pooled "
+             "threshold (also calib-derived); n_calib is reported per domain in "
+             "`per_domain.json`.", "",
              f"*One threshold per (detector, domain), calibrated at {args.target_fpr:.0%} FPR "
-             f"on that domain's clean human text; domains with <{args.min_human_docs} human "
-             "docs fall back to the pooled threshold. Same cached scores as the pooled analysis.*",
+             f"on that domain's held-out calibration split; domains with <{args.min_human_docs} "
+             "calibration docs fall back to the pooled threshold.*",
              "", "## Headline (per-domain calibrated)", "",
              "| Detector | Clean TPR | Clean FPR | RS | WCP (worst pipeline) | FAR grammar | FAR human-edit |",
              "|---|---|---|---|---|---|---|"]
     payload = {}
 
     for detector in sorted(summary):
-        clean_df = pd.read_csv(cache / f"{detector}__clean.csv").drop_duplicates(subset=["doc_id", "label"])
-        clean_df["domain"] = clean_df["doc_id"].map(doc_domain)
+        calib_df = pd.read_csv(cache / f"{detector}__calib.csv").drop_duplicates(subset=["doc_id", "label"])
+        calib_df["domain"] = calib_df["doc_id"].map(doc_domain)
         pooled_threshold = summary[detector]["threshold"]
 
-        thresholds = {}
-        for domain, group in clean_df[clean_df["label"] == 0].groupby("domain"):
+        thresholds, n_calib = {}, {}
+        for domain, group in calib_df[calib_df["label"] == 0].groupby("domain"):
+            n_calib[domain] = int(len(group))
             if len(group) >= args.min_human_docs:
                 thresholds[domain] = float(
                     np.quantile(group["score"], 1 - args.target_fpr, method="higher")
@@ -90,7 +98,8 @@ def main() -> None:
         far_grammar = results.get("grammar_correct", {}).get("fpr", float("nan"))
         far_edit = results.get("human_edit", {}).get("fpr", float("nan"))
 
-        payload[detector] = {"thresholds": thresholds, "pooled_threshold": pooled_threshold,
+        payload[detector] = {"thresholds": thresholds, "n_calib": n_calib,
+                             "pooled_threshold": pooled_threshold,
                              "conditions": results, "rs": rs, "wcp": wcp}
         lines.append(
             f"| {detector} | {clean['tpr']:.1%} | {clean['fpr']:.1%} | {rs:.3f} "

@@ -1,6 +1,8 @@
-"""Stage 3: train (clean-only), calibrate at 1% FPR on clean human text, then
-score every condition at the FROZEN threshold. Caches per-(detector, condition)
-scores to csv so nothing runs twice.
+"""Stage 3: train (clean-only), calibrate at 1% FPR on a HELD-OUT calibration
+split, then score every condition on the (disjoint) test split at the FROZEN
+threshold. Caches per-(detector, condition) scores to csv so nothing runs
+twice. The calib and test splits never share a document (see
+stress_test/data/splits.py, rule 5) — calibration is never in-sample.
 
 Usage: python scripts/03_run_detectors.py --data data/processed --transformed data/transformed
 """
@@ -62,10 +64,16 @@ def main() -> None:
     records = list(load_jsonl(Path(args.data) / "clean.jsonl"))
     split_of = lambda r: manifest.get(r.doc_id, "")  # noqa: E731
     train = [r for r in records if split_of(r) == "train"]
+    # calib and test are disjoint by construction (splits.py rule 5): calib
+    # calibrates the threshold, test is the ONLY pool ever evaluated on
+    calib_records = [r for r in records if split_of(r).startswith("calib")]
     test_clean = [r for r in records if split_of(r).startswith("test")]
 
     conditions = {"clean": test_clean}
     for path in sorted(Path(args.transformed).glob("*.jsonl")):
+        # transformed jsonls are built from the test pool only (stage 02
+        # already filters by startswith("test")), so no further filtering
+        # is needed here to keep calib out of every transformed condition
         conditions[path.stem] = list(load_jsonl(path))
 
     out_dir = Path(args.out)
@@ -76,13 +84,18 @@ def main() -> None:
     summary = json.loads(summary_path.read_text()) if summary_path.exists() else {}
     for detector in build_detectors(only=args.only):
         detector.fit([r.text for r in train], np.array([r.label for r in train]))
-        clean_scores = detector.score([r.text for r in test_clean])
-        clean_labels = np.array([r.label for r in test_clean])
-        threshold = calibrate_threshold(clean_scores[clean_labels == 0], args.target_fpr)
+
+        calib_scores = detector.score([r.text for r in calib_records])
+        calib_labels = np.array([r.label for r in calib_records])
+        threshold = calibrate_threshold(calib_scores[calib_labels == 0], args.target_fpr)
+        pd.DataFrame({
+            "doc_id": [r.doc_id for r in calib_records], "label": calib_labels, "score": calib_scores,
+            "semsim": [r.meta.get("semsim") for r in calib_records],
+        }).to_csv(out_dir / f"{detector.name}__calib.csv", index=False)
 
         summary[detector.name] = {"threshold": threshold, "conditions": {}}
         for name, recs in conditions.items():
-            scores = clean_scores if name == "clean" else detector.score([r.text for r in recs])
+            scores = detector.score([r.text for r in recs])
             labels = np.array([r.label for r in recs])
             pd.DataFrame({
                 "doc_id": [r.doc_id for r in recs], "label": labels, "score": scores,

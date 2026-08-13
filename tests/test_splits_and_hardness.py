@@ -37,7 +37,9 @@ def test_ood_holdouts_go_to_dedicated_slices():
     records = _records()
     manifest = build_manifest(records, holdout_generators=("llama",), holdout_domains=("wiki",))
     llama_docs = {r.doc_id for r in records if r.generator == "llama"}
-    assert all(manifest[d] == "test_ood_generator" for d in llama_docs)
+    assert all(
+        manifest[d] in ("test_ood_generator", "calib_ood_generator") for d in llama_docs
+    )
 
 
 def test_split_proportions_roughly_correct():
@@ -45,6 +47,44 @@ def test_split_proportions_roughly_correct():
     values = list(manifest.values())
     train_frac = values.count("train") / len(values)
     assert 0.6 < train_frac < 0.8
+
+
+def test_calib_and_test_are_disjoint_and_both_populated():
+    """The core held-out-calibration property: no doc_id used for both."""
+    manifest = build_manifest(_records())
+    calib_docs = {d for d, s in manifest.items() if s.startswith("calib")}
+    test_docs = {d for d, s in manifest.items() if s.startswith("test")}
+    assert calib_docs.isdisjoint(test_docs)
+    assert len(calib_docs) > 0 and len(test_docs) > 0
+
+
+def test_ood_calib_and_test_are_disjoint():
+    records = _records()
+    manifest = build_manifest(records, holdout_generators=("llama",), holdout_domains=("wiki",))
+    llama_docs = {r.doc_id for r in records if r.generator == "llama"}
+    calib = {d for d in llama_docs if manifest[d] == "calib_ood_generator"}
+    test = {d for d in llama_docs if manifest[d] == "test_ood_generator"}
+    assert calib.isdisjoint(test)
+    assert calib | test == llama_docs  # every llama doc lands in exactly one
+
+
+def test_calib_carve_out_does_not_move_train_val_docs():
+    """Changing calib_of_test must not perturb which docs are train/val —
+    only the old 'test' bucket is subdivided (see splits.py rule 5)."""
+    records = _records()
+    baseline = build_manifest(records, calib_of_test=0.35)
+    narrower = build_manifest(records, calib_of_test=0.1)
+    for doc_id in {r.doc_id for r in records}:
+        base_split, other_split = baseline[doc_id], narrower[doc_id]
+        if base_split in ("train", "val"):
+            assert other_split == base_split
+
+
+def test_calib_of_test_fraction_is_roughly_honored():
+    manifest = build_manifest(_records(), calib_of_test=0.4)
+    test_pool = [s for s in manifest.values() if s in ("calib", "test")]
+    calib_frac = test_pool.count("calib") / len(test_pool)
+    assert 0.25 < calib_frac < 0.55
 
 
 def test_subsample_keeps_pairs_and_is_deterministic():
