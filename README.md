@@ -13,12 +13,13 @@ editing, and character-level perturbations. Transformations are evaluated on
 both machine and human text at a fixed decision threshold, making evasion and
 false-accusation risk part of the same protocol.
 
-**Research status:** active, pre-submission work. The current results are
-preliminary sensitivity analyses, not a finalized benchmark. Semantic-preservation
-thresholds still require the planned human-validation study, and the present
-per-domain calibration analysis estimates thresholds from the same clean domain
-slices used for evaluation. These limitations are stated here because they affect
-how the numbers should be interpreted.
+**Research status:** active, pre-submission work. Thresholds are now calibrated
+on a **held-out `calib` split that shares no document with any evaluation
+record**, so the numbers below are out-of-sample. Remaining limitations:
+machine text comes from a single generator family (HC3) and is measured on a
+small machine-text pool; transformed conditions cover a subset of the current
+test pool; and the semantic-preservation cutoff still requires the planned
+human-validation study.
 
 [Paper draft](paper/main.tex) · [Generated results](results/) ·
 [Reproducibility guide](docs/reproducibility.md) ·
@@ -36,20 +37,21 @@ how the numbers should be interpreted.
 
 ## Preliminary results
 
-The table below is generated from the current per-domain calibration sensitivity
-analysis at a target 1% false-positive rate. Robustness Score (RS) is the mean
-retained TPR across transformed conditions; worst-case is the minimum TPR among
-the named transformation pipelines.
+The table below is generated from the per-domain calibration analysis at a
+target 1% false-positive rate, with every threshold fitted on the held-out
+`calib` split. Robustness Score (RS) is the mean retained TPR across
+transformed conditions; worst-case is the minimum TPR among the named
+transformation pipelines.
 
 | Detector | Clean TPR | RS | Worst-case pipeline TPR | FAR after human editing |
 |---|---:|---:|---:|---:|
-| Fast-DetectGPT | **97.7%** | 0.727 | 46.7% | 3.4% |
-| Binoculars-lite | 96.9% | 0.634 | 44.0% | 7.4% |
-| DeBERTa-v3, HC3 fine-tune | 93.1% | 0.829 | **78.7%** | 8.0% |
-| GPT-2 perplexity | 93.1% | 0.642 | 62.0% | 6.4% |
-| OpenAI RoBERTa detector | 85.9% | 0.554 | 53.3% | 6.7% |
-| TF-IDF + logistic regression | 79.4% | **0.961** | 63.3% | 1.1% |
-| Stylometric GBM | 55.7% | 0.915 | 50.7% | 1.2% |
+| Binoculars-lite | **99.5%** | 0.771 | 68.0% | 6.2% |
+| GPT-2 perplexity | 98.6% | 0.698 | 75.3% | 6.8% |
+| Fast-DetectGPT | 98.1% | 0.763 | 52.6% | 4.6% |
+| DeBERTa-v3, HC3 fine-tune | 97.6% | 0.882 | **90.7%** | 9.4% |
+| OpenAI RoBERTa detector | 85.2% | 0.527 | 46.4% | 5.8% |
+| TF-IDF + logistic regression | 84.7% | **0.956** | 69.1% | 0.7% |
+| Stylometric GBM | 69.4% | 0.916 | 61.9% | 0.8% |
 
 What the current analysis suggests:
 
@@ -59,8 +61,14 @@ What the current analysis suggests:
 - The supervised DeBERTa model retains the highest worst-case pipeline TPR, while
   TF-IDF has the highest relative robustness at a lower clean TPR.
 - False-accusation rates vary substantially by detector, transformation, and
-  writing register. The slice results do not support a simple “native versus
-  non-native” explanation.
+  writing register — and the direction is the opposite of a simple
+  “non-native writers are penalized” account. Under held-out calibration,
+  **native writers of standardized prompt essays are the most-flagged group**
+  in both fairness corpora: LOCNESS natives reach 15.2% FAR after grammar
+  correction (GPT-2 perplexity) against 0.8–5.8% for CEFR A/B/C learners, and
+  ICNALE native (ENS) essays reach 23.1% against 2.0–11.6% for the ten learner
+  regions. This is consistent with detectors penalizing predictable registers
+  rather than writer background; it is not evidence of a causal mechanism.
 - Quality-adjusted evasion results are provisional until the semantic-similarity
   cutoff has been checked against human judgments.
 
@@ -128,9 +136,11 @@ attempting a full run.
 ## Current limitations
 
 - The machine-text core currently uses one generator family and one broad source
-  dataset (HC3).
-- Threshold calibration and final evaluation are not yet separated in the
-  committed result set.
+  dataset (HC3), and TPR is measured on a small machine-text pool, so
+  detection-rate confidence intervals are wide.
+- Transformed conditions cover a subset of the current test pool because the
+  transformation cache predates the most recent corpus expansion; per-condition
+  sample sizes are reported in every table.
 - Semantic preservation is currently embedding-scored; the planned three-annotator
   validation has not been completed.
 - The DeBERTa fine-tune uses one training seed, and Binoculars-lite is not the

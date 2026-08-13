@@ -45,9 +45,10 @@ def main() -> None:
     )
 
     lines = ["# STRESS-Test Statistics", "",
-             "> **Interpretation note.** Preliminary sensitivity analysis. Thresholds are "
-             "estimated at 1% FPR from clean human records in the evaluation pool, not from "
-             "an independent held-out calibration set.", "",
+             "> **Interpretation note.** Thresholds are calibrated at 1% FPR on a held-out "
+             "`calib` split disjoint from every evaluation record. Confidence intervals "
+             "below reflect evaluation-pool sampling only; they do not propagate uncertainty "
+             "in the calibrated threshold itself.", "",
              "*95% document-clustered bootstrap confidence intervals.*",
              "", "## Rates with confidence intervals", "",
              "| Detector | Condition | TPR [95% CI] | FPR [95% CI] |", "|---|---|---|---|"]

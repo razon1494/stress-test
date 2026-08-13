@@ -87,10 +87,12 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     report = (
         "# STRESS-Test Reliability Summary\n\n"
-        "> **Interpretation note.** These are preliminary results from the current "
-        "evaluation pool. Thresholds are estimated from clean human records in that "
-        "pool rather than an independent held-out calibration set. Automated semantic "
-        "similarity has not yet been validated with human annotations.\n\n"
+        "> **Interpretation note.** Thresholds are calibrated at 1% FPR on a "
+        "held-out `calib` split that shares no document with the evaluation "
+        "records (see `stress_test/data/splits.py`, rule 5). Remaining caveats: "
+        "machine text comes from a single generator family (HC3), TPR is measured "
+        "on a small machine-text pool, and automated semantic similarity has not "
+        "yet been validated with human annotations.\n\n"
         + leaderboard_table(cards)
         + "\n"
     )

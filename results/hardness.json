@@ -1,48 +1,48 @@
 {
   "binoculars_lite": {
     "weights": {
-      "perplexity_closeness": 0.2786524370664317,
-      "readability_normality": 0.053872989101988705,
-      "semantic_consistency": 0.010569473066356048,
-      "lexical_diversity": 0.2254071591575467,
-      "committee_margin": 0.4314979416076769
+      "perplexity_closeness": 0.2978699872964285,
+      "readability_normality": 0.16679870157406998,
+      "semantic_consistency": 0.16316976146626055,
+      "lexical_diversity": 0.03447296165264324,
+      "committee_margin": 0.33768858801059787
     },
     "by_condition": {
       "clean": {
-        "hci": -0.05371900826446285,
+        "hci": 0.0,
         "acc_by_quantile": [
-          0.9333333333333333,
-          0.9916666666666667,
-          0.9916666666666667,
-          0.9916666666666667,
-          0.9834710743801653
+          0.9873417721518988,
+          0.9743589743589743,
+          1.0,
+          1.0,
+          0.9873417721518988
         ]
       },
       "paraphrase_t5": {
-        "hci": 0.14868719373948658,
+        "hci": 0.076923076923077,
         "acc_by_quantile": [
-          0.9416666666666667,
-          0.9666666666666667,
-          0.95,
-          0.95,
-          0.8016528925619835
+          0.9873417721518988,
+          0.9358974358974359,
+          0.9620253164556962,
+          0.9871794871794872,
+          0.9113924050632911
         ]
       }
     }
   },
   "deberta_hc3_ft": {
     "weights": {
-      "perplexity_closeness": 0.43157964365389895,
-      "readability_normality": 0.008601540605467159,
-      "semantic_consistency": 0.01687201281509945,
-      "lexical_diversity": 0.42757849645879525,
-      "committee_margin": 0.11536830646673907
+      "perplexity_closeness": 0.3725714553637716,
+      "readability_normality": 0.09228333576827667,
+      "semantic_consistency": 0.042031431345700164,
+      "lexical_diversity": 0.31861540337551225,
+      "committee_margin": 0.17449837414673935
     },
     "by_condition": {
       "clean": {
-        "hci": -0.016949152542372933,
+        "hci": -0.012820512820512775,
         "acc_by_quantile": [
-          0.9833333333333333,
+          0.9873417721518988,
           1.0,
           1.0,
           1.0,
@@ -50,63 +50,32 @@
         ]
       },
       "paraphrase_t5": {
-        "hci": -0.016949152542372933,
+        "hci": -0.012987012987013057,
         "acc_by_quantile": [
-          0.9833333333333333,
-          0.9916666666666667,
+          0.9746835443037974,
           1.0,
           1.0,
-          1.0
+          1.0,
+          0.9873417721518988
         ]
       }
     }
   },
   "fast_detect_gpt": {
     "weights": {
-      "perplexity_closeness": 0.19645878716177526,
-      "readability_normality": 0.10513576116209719,
-      "semantic_consistency": 0.009780362467698584,
-      "lexical_diversity": 0.3015715228678675,
-      "committee_margin": 0.38705356634056143
+      "perplexity_closeness": 0.09298061036227605,
+      "readability_normality": 0.27014167840496955,
+      "semantic_consistency": 0.036407057281894646,
+      "lexical_diversity": 0.2790844114007557,
+      "committee_margin": 0.32138624255010406
     },
     "by_condition": {
       "clean": {
-        "hci": -0.03448275862068965,
+        "hci": -0.025974025974026,
         "acc_by_quantile": [
-          0.9666666666666667,
-          0.9916666666666667,
+          0.9746835443037974,
           1.0,
-          1.0,
-          1.0
-        ]
-      },
-      "paraphrase_t5": {
-        "hci": 0.008264462809917335,
-        "acc_by_quantile": [
-          0.9666666666666667,
-          0.95,
-          0.925,
-          0.95,
-          0.9586776859504132
-        ]
-      }
-    }
-  },
-  "perplexity": {
-    "weights": {
-      "perplexity_closeness": 0.0870069161341726,
-      "readability_normality": 0.3243463510677391,
-      "semantic_consistency": 0.067956524677263,
-      "lexical_diversity": 0.22271038520441414,
-      "committee_margin": 0.2979798229164111
-    },
-    "by_condition": {
-      "clean": {
-        "hci": -0.025641025641025664,
-        "acc_by_quantile": [
-          0.975,
-          1.0,
-          1.0,
+          0.9873417721518988,
           1.0,
           1.0
         ]
@@ -114,28 +83,59 @@
       "paraphrase_t5": {
         "hci": 0.0,
         "acc_by_quantile": [
+          0.9493670886075949,
+          0.9743589743589743,
+          0.9240506329113924,
+          0.9487179487179487,
+          0.9493670886075949
+        ]
+      }
+    }
+  },
+  "perplexity": {
+    "weights": {
+      "perplexity_closeness": 0.40426767262188407,
+      "readability_normality": 0.04254850545717125,
+      "semantic_consistency": 0.08705873022018547,
+      "lexical_diversity": 0.24430181769616705,
+      "committee_margin": 0.22182327400459206
+    },
+    "by_condition": {
+      "clean": {
+        "hci": -0.012820512820512775,
+        "acc_by_quantile": [
+          0.9873417721518988,
           1.0,
-          0.9916666666666667,
-          0.9833333333333333,
+          0.9873417721518988,
           1.0,
           1.0
+        ]
+      },
+      "paraphrase_t5": {
+        "hci": 0.025316455696202556,
+        "acc_by_quantile": [
+          1.0,
+          1.0,
+          0.9873417721518988,
+          1.0,
+          0.9746835443037974
         ]
       }
     }
   },
   "roberta_openai": {
     "weights": {
-      "perplexity_closeness": 0.05670177656000342,
-      "readability_normality": 0.19754135919863294,
-      "semantic_consistency": 0.34147794885415017,
-      "lexical_diversity": 0.1549892342678511,
-      "committee_margin": 0.24928968111936237
+      "perplexity_closeness": 0.22958522551302604,
+      "readability_normality": 0.24299872566188385,
+      "semantic_consistency": 0.30765504398157717,
+      "lexical_diversity": 0.2023109745848961,
+      "committee_margin": 0.017450030258616835
     },
     "by_condition": {
       "clean": {
-        "hci": -0.016949152542372933,
+        "hci": 0.0,
         "acc_by_quantile": [
-          0.9833333333333333,
+          1.0,
           1.0,
           1.0,
           1.0,
@@ -143,13 +143,13 @@
         ]
       },
       "paraphrase_t5": {
-        "hci": -0.03941513032422119,
+        "hci": -0.02898550724637684,
         "acc_by_quantile": [
-          0.8666666666666667,
-          0.9416666666666667,
-          0.9333333333333333,
-          0.95,
-          0.9008264462809917
+          0.8734177215189873,
+          0.9615384615384616,
+          0.8734177215189873,
+          0.9102564102564102,
+          0.8987341772151899
         ]
       }
     }
@@ -167,7 +167,7 @@
         "hci": 0.0,
         "acc_by_quantile": [
           1.0,
-          1.0,
+          0.9871794871794872,
           1.0,
           1.0,
           1.0
@@ -187,11 +187,11 @@
   },
   "tfidf_logreg": {
     "weights": {
-      "perplexity_closeness": 0.32895775859014564,
-      "readability_normality": 0.23360454140989842,
-      "semantic_consistency": 0.13061459850765544,
-      "lexical_diversity": 0.24125237864529436,
-      "committee_margin": 0.06557072284700609
+      "perplexity_closeness": 0.4145711094061586,
+      "readability_normality": 0.08943589673769578,
+      "semantic_consistency": 0.1927637626218322,
+      "lexical_diversity": 0.24699385961074832,
+      "committee_margin": 0.056235371623565074
     },
     "by_condition": {
       "clean": {
@@ -199,17 +199,17 @@
         "acc_by_quantile": [
           1.0,
           1.0,
-          0.9916666666666667,
+          1.0,
           1.0,
           1.0
         ]
       },
       "paraphrase_t5": {
-        "hci": -0.016949152542372933,
+        "hci": -0.025974025974026,
         "acc_by_quantile": [
-          0.9833333333333333,
-          0.9833333333333333,
-          0.9583333333333334,
+          0.9746835443037974,
+          0.9615384615384616,
+          0.9873417721518988,
           1.0,
           1.0
         ]

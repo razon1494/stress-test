@@ -71,10 +71,16 @@ def main() -> None:
 
     conditions = {"clean": test_clean}
     for path in sorted(Path(args.transformed).glob("*.jsonl")):
-        # transformed jsonls are built from the test pool only (stage 02
-        # already filters by startswith("test")), so no further filtering
-        # is needed here to keep calib out of every transformed condition
-        conditions[path.stem] = list(load_jsonl(path))
+        # Defensive re-filter against the CURRENT manifest. Transformed files
+        # may have been generated under an older split (before the calib
+        # carve-out existed), in which case they still contain documents that
+        # are now calibration-only. Evaluating those would silently reintroduce
+        # the in-sample calibration leak this split exists to remove.
+        rows = list(load_jsonl(path))
+        kept = [r for r in rows if split_of(r).startswith("test")]
+        if len(kept) != len(rows):
+            print(f"  {path.stem}: dropped {len(rows) - len(kept)} non-test records")
+        conditions[path.stem] = kept
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
