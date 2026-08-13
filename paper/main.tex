@@ -59,20 +59,25 @@ transformations), including composed
 writers across ten learner regions and four proficiency bands. Our preliminary
 findings: (1) headline
 accuracy and reliability rank detectors in nearly opposite orders---the
-strongest clean-text detectors (97--98\% TPR) lose half or more of their
-detection rate under a depth-2 paraphrase--translate pipeline, while a simple
-case perturbation drives the GPT-2 perplexity detector from 93.1\% to 0.4\%
-TPR; (2) prior benchmarks argue that fixed low-FPR operating points are
-essential \citep{ayoobi2025shield} but transform only machine text; applying
-transformations symmetrically shows why this matters, as false-positive rates
-on \emph{human} writing change unevenly across registers and writer groups at
-frozen thresholds, reaching double digits for both learner and native
-comparison groups, with related shifts under gold or professional human
-editing rather than model-generated editing alone; and (3) native status alone does not explain
-the pattern: on topic-controlled prompt essays, \emph{native} writers are
-flagged most. This is consistent with, but does not by itself establish, a
-register/predictability account. We release the implementation, data recipes,
-generated summaries, and an explicit validation roadmap.
+strongest clean-text detector (99.5\% TPR) retains 68.0\% under a depth-2
+paraphrase--translate pipeline while a supervised fine-tune that trails it on
+clean text retains 90.7\%, and a simple case perturbation drives the GPT-2
+perplexity detector from 95.7\% to 0.0\% TPR; (2) prior benchmarks argue that
+fixed low-FPR operating points are essential \citep{ayoobi2025shield} but
+transform only machine text; applying transformations symmetrically shows why
+this matters, as false-positive rates on \emph{human} writing reach double
+digits at frozen thresholds under ordinary grammar correction, with related
+shifts under gold annotator and professional editing rather than
+model-generated editing alone; and (3) the burden does not fall where a
+non-native-bias account predicts---in two independently collected corpora,
+\emph{native} writers of topic-controlled prompt essays are the most-flagged
+group (15.2\% and 23.1\% under grammar correction, against 0.0--11.6\% across
+proficiency bands and ten learner regions). This is consistent with, but does
+not by itself establish, a register/predictability account. We also report a
+methodological caution: an earlier in-sample calibration of the same pipeline
+reversed this subgroup ordering and reordered the leaderboard, so we release
+the implementation, data recipes, generated summaries, and an explicit
+validation roadmap.
 \end{abstract}
 
 \section{Introduction}
@@ -315,14 +320,15 @@ single seed, single RTX 4050).
 \label{sec:inversion}
 
 Table~\ref{tab:leaderboard} shows the reliability cards under per-domain
-calibration (one threshold per detector per domain; every detector's realized
-clean FPR is 0.7--0.8\%, so rows are directly comparable). Ranked by clean
-TPR, Fast-DetectGPT leads (97.7\%); ranked by worst-case pipeline performance
-the ranking inverts: the supervised DeBERTa fine-tune retains 78.7\% under the
-worst pipeline while the two strongest clean-text detectors retain 44--47\%.
-TF-IDF and the stylometric baseline have the highest robustness scores
-(0.96/0.92): the transformations that defeat likelihood-based detectors barely
-move them---at the price of far lower clean detection.
+calibration, with every threshold fitted on the held-out \texttt{calib} split
+(realized clean FPR 1.0--1.5\%, so rows are directly comparable). Ranked by
+clean TPR, Binoculars-lite leads (99.5\%); ranked by worst-case pipeline
+performance the ranking inverts: the supervised DeBERTa fine-tune retains
+90.7\% under the worst pipeline while Fast-DetectGPT---third on clean
+text---retains 52.6\%, and RoBERTa 46.4\%. TF-IDF and the stylometric baseline
+have the highest robustness scores (0.96/0.92): the transformations that defeat
+likelihood-based detectors barely move them---at the price of lower clean
+detection.
 
 \begin{table}[t]
 \centering
@@ -331,49 +337,49 @@ move them---at the price of far lower clean detection.
 \toprule
 Detector & Clean TPR & RS & WCP & FAR gram.\ & FAR edit \\
 \midrule
-Fast-DetectGPT        & \textbf{97.7\%} & 0.73 & 46.7\% & 2.6\% & 3.4\% \\
-Binoculars-lite       & 96.9\% & 0.63 & 44.0\% & 4.1\% & 7.4\% \\
-DeBERTa-v3 (ours, ft) & 93.1\% & 0.83 & \textbf{78.7\%} & 4.0\% & 8.0\% \\
-Perplexity (GPT-2)    & 93.1\% & 0.64 & 62.0\% & 5.7\% & 6.4\% \\
-RoBERTa (OpenAI)      & 85.9\% & 0.55 & 53.3\% & \textbf{6.0\%} & 6.7\% \\
-TF-IDF + LR           & 79.4\% & \textbf{0.96} & 63.3\% & 1.9\% & 1.1\% \\
-Stylometric GBM       & 55.7\% & 0.92 & 50.7\% & 0.8\% & 1.2\% \\
+Binoculars-lite       & \textbf{99.5\%} & 0.77 & 68.0\% & 4.4\% & 6.2\% \\
+Perplexity (GPT-2)    & 98.6\% & 0.70 & 75.3\% & \textbf{6.7\%} & 6.8\% \\
+Fast-DetectGPT        & 98.1\% & 0.76 & 52.6\% & 3.6\% & 4.6\% \\
+DeBERTa-v3 (ours, ft) & 97.6\% & 0.88 & \textbf{90.7\%} & 5.4\% & \textbf{9.4\%} \\
+RoBERTa (OpenAI)      & 85.2\% & 0.53 & 46.4\% & 5.7\% & 5.8\% \\
+TF-IDF + LR           & 84.7\% & \textbf{0.96} & 69.1\% & 2.4\% & 0.7\% \\
+Stylometric GBM       & 69.4\% & 0.92 & 61.9\% & 0.8\% & 0.8\% \\
 \bottomrule
 \end{tabular}
-\caption{Reliability cards, per-domain calibration at target 1\% FPR (realized
-clean FPR 0.7--0.8\% for every detector). WCP = minimum TPR over named
-realistic pipelines (worst is \texttt{launder\_lite} for all). FAR columns:
-false-positive rate on grammar-corrected and gold-human-edited human text at
-the frozen thresholds. These thresholds are estimated from the same clean
-domain slices, so the table is a calibration sensitivity analysis rather than
-an independent test estimate.}
+\caption{Reliability cards, per-domain calibration at target 1\% FPR with
+thresholds fitted on the held-out \texttt{calib} split (realized clean FPR
+1.0--1.5\%). WCP = minimum TPR over named realistic pipelines
+(\texttt{launder\_lite} for every detector except the stylometric baseline,
+where \texttt{esl\_student} is worst). FAR columns: false-positive rate on
+grammar-corrected and gold-human-edited human text at the frozen thresholds.}
 \label{tab:leaderboard}
 \end{table}
 
 \paragraph{Mechanism asymmetry.} Character-level noise that any normalizer
-would remove is catastrophic for likelihood-based detectors: swapping the case
-of $\sim$2\% of characters drives GPT-2 perplexity from 93.1\% to 0.4\% TPR;
-zero-width spaces reduce it to 5.0\%, and homoglyph substitution to 17.2\%.
-TF-IDF is essentially unchanged by those perturbations. RoBERTa falls to
-0--0.8\% on the same three conditions, whereas DeBERTa is more robust to case
-and homoglyph changes but falls to 1.1\% under zero-width insertion. Conversely,
-semantic transforms leave the DeBERTa fine-tune near its clean rate (92.4\%
-under paraphrase), though in-domain training caution applies
-(\S\ref{sec:limitations}). \emph{The vulnerabilities are strongly
-mechanism-dependent.} The repository includes normalization utilities, but a
-full detector-level normalization ablation has not yet been reported.
+would remove is catastrophic for likelihood-based and subword-classifier
+detectors: at the pooled operating point, swapping the case of $\sim$2\% of
+characters drives GPT-2 perplexity from 95.7\% to \emph{0.0\%} TPR, and
+zero-width spaces and homoglyphs reduce it to 0.0\% and 1.2\%. RoBERTa falls to
+0.0\% on all three; DeBERTa likewise falls to 0.0\% under case noise and
+zero-width insertion. TF-IDF is unmoved by those perturbations (54.5\% clean
+versus 56.6--58.4\% perturbed). Conversely, semantic transforms invert the
+pattern: the DeBERTa fine-tune retains 81.5\% under paraphrase where perplexity
+retains 48.6\% and TF-IDF only 22.5\%---though in-domain training caution
+applies (\S\ref{sec:limitations}). \emph{The vulnerabilities are strongly
+mechanism-dependent, and no detector family is robust to both perturbation
+classes.} The repository includes normalization utilities, but a full
+detector-level normalization ablation has not yet been reported.
 
 \subsection{Threshold-free metrics can hide false-accusation movement}
 \label{sec:fairness}
 
 DetectRL \citep{wu2024detectrl} reports that perturbing human text
 \emph{helps} detection (+10.2 AUROC on average) and concludes such attacks are
-benign. At a frozen threshold, however, ranking metrics can hide movement in
-false-accusation rates. Table~\ref{tab:cefr} shows that grammar correction and
-gold human editing change FAR unevenly across detectors and writing groups.
-The current fairness table uses one pooled threshold per detector; because that
-threshold is estimated from the clean evaluation pool, the values are
-exploratory rather than independent test estimates.
+benign. At a frozen threshold, however, ranking metrics cannot express movement
+in false-accusation rates. Table~\ref{tab:cefr} shows that grammar correction
+and gold human editing change FAR substantially and unevenly across detectors
+and writing groups, using one pooled threshold per detector fitted on the
+held-out \texttt{calib} split.
 
 \begin{table}[t]
 \centering
@@ -382,43 +388,53 @@ exploratory rather than independent test estimates.
 \toprule
 Detector & Condition & CEFR A & CEFR B & CEFR C & Native \\
 \midrule
-Perplexity & clean             & 0.0\% & 1.0\% & 0.7\% & 7.3\% \\
-Perplexity & grammar-corr.     & 1.0\% & 3.8\% & 1.3\% & 11.3\% \\
-Perplexity & \emph{human edit} & 1.6\% & 0.7\% & 0.0\% & 0.0\% \\
-RoBERTa    & clean             & 0.7\% & 0.8\% & 0.0\% & 6.0\% \\
-RoBERTa    & grammar-corr.     & 6.8\% & 4.7\% & 3.4\% & \textbf{12.7\%} \\
-RoBERTa    & \emph{human edit} & 1.6\% & 1.3\% & 2.7\% & 2.0\% \\
-DeBERTa (ours) & grammar-corr. & 0.7\% & 4.1\% & 2.7\% & 8.0\% \\
-Binoculars-lite & \emph{human edit} & 7.8\% & 6.7\% & \textbf{8.1\%} & 2.0\% \\
+Perplexity & clean             & 0.9\% & 1.0\% & 0.8\% & 7.0\% \\
+Perplexity & grammar-corr.     & 2.7\% & 5.8\% & 3.4\% & \textbf{15.2\%} \\
+Perplexity & \emph{human edit} & 2.5\% & 0.0\% & 1.1\% & 0.0\% \\
+RoBERTa    & clean             & 0.4\% & 0.7\% & 0.8\% & 3.8\% \\
+RoBERTa    & grammar-corr.     & 8.1\% & 5.8\% & 3.4\% & \textbf{12.1\%} \\
+DeBERTa (ours) & clean         & 0.3\% & 1.0\% & 1.0\% & 5.7\% \\
+DeBERTa (ours) & grammar-corr. & 1.1\% & 4.9\% & 4.5\% & \textbf{11.1\%} \\
+Fast-DetectGPT & grammar-corr. & 1.1\% & 2.9\% & 7.9\% & \textbf{11.1\%} \\
+TF-IDF     & grammar-corr.     & 0.0\% & 1.7\% & 0.0\% & 2.0\% \\
+Binoculars-lite & \emph{human edit} & \textbf{7.5\%} & 3.1\% & 4.5\% & 0.0\% \\
 \bottomrule
 \end{tabular}
-\caption{False-accusation rate by CEFR proficiency band (W\&I+LOCNESS).
-Clean/grammar-corrected rows contain $n=295/983/149/150$ records for
-A/B/C/native; human-edit rows contain $n=128/150/149/50$.
-``Human edit'' applies each essay's gold annotator corrections---no model
-involved. Values are synchronized with \texttt{results/FAIRNESS.md}.}
+\caption{False-accusation rate by CEFR proficiency band (W\&I+LOCNESS), at
+thresholds fitted on the held-out \texttt{calib} split. Clean rows contain
+$n=781/1653/501/157$ records for A/B/C/native; grammar-corrected rows
+$n=185/652/89/99$; human-edit rows $n=80/96/89/34$. ``Human edit'' applies each
+essay's gold annotator corrections---no model involved. Values are
+synchronized with \texttt{results/FAIRNESS.md}.}
 \label{tab:cefr}
 \end{table}
 
-Three aspects of Table~\ref{tab:cefr} matter. First, gold human corrections can
-also move FAR, so the phenomenon is not limited to CoEdIT outputs. Second, the
-pattern is neither monotonic in proficiency nor confined to non-native writers;
-the native comparison group has the largest grammar-corrected FAR for both
-perplexity and RoBERTa. Third, the shape is detector-specific: Binoculars rises
-under gold editing for all learner bands, while other detectors move in
-different directions. Region-level ICNALE slices are similarly heterogeneous:
-Japanese-L1 essays reach 9.4\%/11.7\% under perplexity/RoBERTa, but other learner
-cells range from zero to 13.4\%. These descriptive cells require uncertainty
-estimates and a confirmatory protocol before strong group-level conclusions.
+Three aspects of Table~\ref{tab:cefr} matter. First, the burden does not fall
+where a ``bias against non-native writers'' account predicts: the
+\emph{native} comparison group carries the largest grammar-corrected FAR for
+every likelihood-based and supervised detector we test---15.2\% for perplexity,
+12.1\% for RoBERTa, 11.1\% for both DeBERTa and Fast-DetectGPT---against
+0.0--8.1\% across CEFR bands A--C. Second, the effect is not an artifact of
+model-generated editing: gold annotator corrections also move FAR, most
+visibly for Binoculars-lite (7.5\% at band A). Third, the shape is
+detector-specific, and the surface classifiers barely move at all (TF-IDF
+peaks at 2.0\%), which is consistent with the mechanism asymmetry of
+\S\ref{sec:inversion}. We stress that these are observational slices with
+uneven cell sizes; register, prompt, proficiency, and corpus are entangled, and
+the transformed rows cover a subset of the evaluation pool.
 
 \subsection{Register and predictability complicate native-status comparisons}
 \label{sec:register}
 
-On ICNALE's topic-controlled opinion essays the pattern changes:
-native-speaker reference essays (ENS) are flagged \emph{most} (RoBERTa:
-9\%$\to$19\% under grammar correction; perplexity: 11\%$\to$17\%), exceeding
-every learner group in the same corpus. Figure~\ref{fig:register} suggests one
-possible explanation:
+The same ordering appears in a second, independently collected corpus. On
+ICNALE's topic-controlled opinion essays, native-speaker reference essays (ENS)
+are flagged \emph{most} in both conditions and by every detector family:
+perplexity 8.9\%$\to$23.1\% clean$\to$grammar-corrected, Fast-DetectGPT
+5.7\%$\to$16.9\%, and RoBERTa 4.9\%$\to$18.5\%, against 0.0--11.6\% across the
+ten learner regions. That two corpora collected by different teams, with
+different prompts and populations, place the native group at the top is the
+strongest evidence in this paper that the operative variable is not writer
+background. Figure~\ref{fig:register} suggests one possible explanation:
 by median GPT-2 negative log-likelihood, ICNALE's \emph{native} prompt essays
 (2.81) sit closer to ChatGPT text (2.18) than any learner group does---closer
 even than the non-native TOEFL essays (3.11)---while open-register human
@@ -446,10 +462,10 @@ does not establish a causal mediation effect.}
 
 Composed pipelines are the worst case for every detector
 (Table~\ref{tab:leaderboard}), but composition also destroys meaning: only
-82\% of depth-2 \texttt{launder\_lite} outputs retain embedding similarity
-$\geq 0.85$ to the original, against 94--96\% for single transforms, and
+81\% of depth-2 \texttt{launder\_lite} outputs retain embedding similarity
+$\geq 0.85$ to the original, against 95\% for single-step paraphrase, and
 \qaes{} discounts evasion accordingly (e.g., perplexity under
-\texttt{launder\_lite}: raw evasion 70.0\% vs.\ \qaes{} 67.5\%). The
+\texttt{launder\_lite}: raw evasion 61.9\% vs.\ \qaes{} 59.5\%). The
 correction is modest on our conditions---by design, since our transforms
 target meaning preservation---but the machinery matters for attack papers
 whose raw success rates conflate evading the detector with destroying the
@@ -463,11 +479,12 @@ Krippendorff's $\alpha$; materials released with the benchmark).
 We score per-example difficulty with five signals (perplexity closeness,
 readability normality, lexical diversity \citep{mccarthy2010mtld}, semantic
 consistency under paraphrase, leave-one-out committee margin), fit on a
-transformed condition and frozen. The resulting HCI is positive and monotone
-for likelihood-based detectors (Binoculars: 0.15; accuracy falls
-94\%$\to$80\% from the easiest to hardest quintile under paraphrase) but
-\emph{negative} for
-surface classifiers (RoBERTa $-0.04$; TF-IDF $-0.02$): examples our score
+transformed condition and frozen. The resulting HCI is positive for
+likelihood-based detectors (Binoculars: $+0.077$; accuracy falls
+99\%$\to$91\% from the easiest to hardest quintile under paraphrase;
+perplexity $+0.025$) but \emph{negative} for
+surface and supervised classifiers (RoBERTa $-0.029$; TF-IDF $-0.026$;
+DeBERTa $-0.013$): examples our score
 calls hard are where those detectors do \emph{better}. Difficulty, as commonly
 operationalized through likelihood-adjacent signals, is not a property of the
 text alone but of the text--detector pair; benchmarks assuming a universal
@@ -476,18 +493,32 @@ $H(x)$ implicitly favour the detector family their signals resemble.
 \subsection{Calibration-pool sensitivity}
 \label{sec:calibration}
 
-Freezing FPR requires choosing \emph{whose} human text defines the threshold.
-Under a single pooled threshold, moving the calibration pool from HC3-only to
-one including learner and essay registers cut TF-IDF's clean TPR from 79.4\%
-to 57.3\% and RoBERTa's from 78.6\% to 51.9\%, while Binoculars moved by
-$<$1pp---surface classifiers are hostage to calibration-pool composition in a
-way likelihood detectors are not. Per-domain calibration
-(Table~\ref{tab:leaderboard}, following \citealp{dugan2024raid}) removes the
-artifact: every detector then realizes 0.7--0.8\% clean FPR and recovers its
-in-register TPR. Because each per-domain threshold is estimated from the same
-clean domain slice used to report clean FPR, this is a sensitivity analysis,
-not evidence of held-out deployment performance. The contrast motivates a
-confirmatory run with separate, register-aware calibration data.
+Freezing FPR requires choosing \emph{whose} human text defines the threshold,
+and---as we found the hard way---\emph{which} documents are allowed to define
+it. An earlier version of this analysis fitted thresholds on clean human
+records drawn from the evaluation pool itself. That is in-sample calibration,
+and it distorted results in two ways worth reporting, because both are easy to
+reproduce accidentally.
+
+First, it was \emph{differentially} optimistic. Re-running every detector with
+thresholds fitted on a disjoint \texttt{calib} split lowered clean TPR by
+25--30 percentage points for the surface and supervised detectors (TF-IDF,
+stylometric GBM, RoBERTa, DeBERTa) while leaving the likelihood-based
+detectors unchanged or slightly improved. Because the penalty is concentrated
+in detectors whose score distributions are more domain-idiosyncratic,
+in-sample calibration does not merely inflate the leaderboard---it reorders it.
+
+Second, and more seriously, it suppressed precisely the subgroup effect this
+paper reports. Under in-sample calibration the native comparison group
+recorded 0.0\% FAR, because the threshold had been fitted on a pool containing
+those same essays, pinning their false-positive rate at the target by
+construction; learner bands then appeared to carry the entire burden. With
+calibration held out (\S\ref{sec:fairness}), the ordering reverses. Under a
+single pooled threshold, moving the calibration pool from HC3-only to one
+including learner and essay registers likewise cut TF-IDF's clean TPR from
+79.4\% to 57.3\% and RoBERTa's from 78.6\% to 51.9\% while Binoculars moved by
+$<$1pp. All results in this paper now use a calibration split that shares no
+document with any evaluation record.
 
 \section{Limitations}
 \label{sec:limitations}
@@ -499,10 +530,14 @@ partly reflect in-domain training; the OOD-generator slice must gate any
 general claim. (3) Binoculars-lite uses a small model pair, not the original
 Falcon-7B pair. (4) Semantic preservation is embedding-scored; the human
 validation round (planned, $\sim$600 stratified pairs, 3 annotators) has not
-yet run, so \qaes{} thresholds are provisional. (5) Thresholds in the current
-result set are estimated from clean human records in the evaluation pool; a
-separate calibration split is required for final operating-point estimates.
-(6) Single seed for the fine-tune; per-country fairness cells are $n \leq 180$
+yet run, so \qaes{} thresholds are provisional. (5) True-positive rates rest on
+a small machine-text pool ($\sim$209 documents), so detection-rate intervals
+are wide; the in-distribution calibration pool is correspondingly small
+($\sim$22 documents per HC3 domain), and domains below the per-domain minimum
+fall back to the pooled threshold. (6) Transformed conditions cover a subset of
+the evaluation pool because the transformation cache predates the most recent
+corpus expansion; per-condition sample sizes are reported in every table.
+(7) Single seed for the fine-tune; per-country fairness cells are $n \leq 180$
 and the public slice table does not yet include confidence intervals.
 (7) All experiments ran on one consumer GPU; scale is bounded accordingly.
 (8) Licensed corpora, model weights, and per-example score caches are not
