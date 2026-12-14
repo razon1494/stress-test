@@ -13,7 +13,7 @@ editing, and character-level perturbations. Transformations are evaluated on
 both machine and human text at a fixed decision threshold, making evasion and
 false-accusation risk part of the same protocol.
 
-**Research status:** active, pre-submission work. Thresholds are now calibrated
+**Research status:** manuscript under review. Thresholds are now calibrated
 on a **held-out `calib` split that shares no document with any evaluation
 record**, so the numbers below are out-of-sample. Remaining limitations:
 machine text comes from a single generator family (HC3) and is measured on a
@@ -55,9 +55,9 @@ transformation pipelines.
 
 What the current analysis suggests:
 
-- Strong clean performance does not guarantee transformation robustness. The two
-  strongest clean detectors fall to 44–47% TPR under the depth-2 laundering
-  pipeline.
+- Strong clean performance does not guarantee transformation robustness. The three
+  strongest clean detectors (98.1–99.5% TPR) fall to 52.6–75.3% TPR under the
+  laundering pipeline.
 - The supervised DeBERTa model retains the highest worst-case pipeline TPR, while
   TF-IDF has the highest relative robustness at a lower clean TPR.
 - False-accusation rates vary substantially by detector, transformation, and
