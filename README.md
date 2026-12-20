@@ -13,7 +13,7 @@ editing, and character-level perturbations. Transformations are evaluated on
 both machine and human text at a fixed decision threshold, making evasion and
 false-accusation risk part of the same protocol.
 
-**Research status:** manuscript under review. Thresholds are now calibrated
+**Research status:** manuscript in preparation (not yet submitted). Thresholds are now calibrated
 on a **held-out `calib` split that shares no document with any evaluation
 record**, so the numbers below are out-of-sample. Remaining limitations:
 machine text comes from a single generator family (HC3) and is measured on a
