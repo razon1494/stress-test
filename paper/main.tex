@@ -38,10 +38,9 @@ Under Real-World Transformations}
 \maketitle
 
 \begin{quote}
-\small\textbf{Draft status.} This manuscript is under review; this public draft may differ from the submitted version.
+\small\textbf{Draft status.} This is a working draft in preparation; it has not been submitted for publication.
 Reported results are preliminary: semantic-preservation thresholds have not yet
-received the planned human validation, and the current calibration sensitivity
-analyses do not use a fully independent calibration set.
+received the planned human validation, and the held-out calibration split is small (Section~\ref{sec:limitations}).
 \end{quote}
 
 \begin{abstract}
@@ -71,7 +70,8 @@ shifts under gold annotator and professional editing rather than
 model-generated editing alone; and (3) the burden does not fall where a
 non-native-bias account predicts---in two independently collected corpora,
 \emph{native} writers of topic-controlled prompt essays are the most-flagged
-group (15.2\% and 23.1\% under grammar correction, against 0.0--11.6\% across
+group for four of the seven detectors (for the GPT-2 perplexity detector,
+15.2\% and 23.1\% under grammar correction, against 2.0--11.6\% across
 proficiency bands and ten learner regions). This is consistent with, but does
 not by itself establish, a register/predictability account. We also report a
 methodological caution: an earlier in-sample calibration of the same pipeline
@@ -260,14 +260,15 @@ correction).
 For detector $d$ with score function $s_d$ (higher = more machine-like), the
 threshold $\tau_d$ is the $(1-\alpha)$-quantile of a clean human calibration
 pool with $\alpha = 0.01$, then frozen: every transformed condition, both
-classes, is evaluated at $\tau_d$. In the current result set, however, the
-calibration pool is drawn from the clean human portion of the evaluation data
-(either pooled or per-domain), rather than an independent calibration split.
-We therefore treat these operating-point results as sensitivity analyses; the
-final protocol will reserve calibration documents before any test analysis.
+classes, is evaluated at $\tau_d$. The calibration pool is a held-out \texttt{calib} split that shares no document
+with any evaluation record. Thresholds are fitted either on the whole pool
+(pooled) or separately for each domain (per-domain); a domain with fewer than
+20 calibration documents uses the pooled threshold. An earlier version of this
+analysis calibrated on the evaluation pool itself; \S\ref{sec:calibration}
+reports how that changed the results.
 Trainable detectors use clean training records only and are split by source
-document. The fairness corpora are held out from detector fitting, but they
-participate in the current clean calibration sensitivity analysis.
+document. The fairness corpora are held out from detector fitting, and the essays used to
+evaluate them are disjoint from those used for calibration.
 
 \subsection{Metrics}
 Let $A(d,t)$ denote detector $d$'s TPR at threshold $\tau_d$ under condition
@@ -411,10 +412,10 @@ synchronized with \texttt{results/FAIRNESS.md}.}
 
 Three aspects of Table~\ref{tab:cefr} matter. First, the burden does not fall
 where a ``bias against non-native writers'' account predicts: the
-\emph{native} comparison group carries the largest grammar-corrected FAR for
-every likelihood-based and supervised detector we test---15.2\% for perplexity,
-12.1\% for RoBERTa, 11.1\% for both DeBERTa and Fast-DetectGPT---against
-0.0--8.1\% across CEFR bands A--C. Second, the effect is not an artifact of
+\emph{native} comparison group carries the largest grammar-corrected FAR for six of the seven
+detectors, all but the stylometric GBM. The rates are 15.2\% for perplexity,
+12.1\% for RoBERTa, and 11.1\% for both DeBERTa and Fast-DetectGPT, against
+1.1--8.1\% across CEFR bands A--C for the same four detectors. Second, the effect is not an artifact of
 model-generated editing: gold annotator corrections also move FAR, most
 visibly for Binoculars-lite (7.5\% at band A). Third, the shape is
 detector-specific, and the surface classifiers barely move at all (TF-IDF
@@ -426,15 +427,22 @@ the transformed rows cover a subset of the evaluation pool.
 \subsection{Register and predictability complicate native-status comparisons}
 \label{sec:register}
 
-The same ordering appears in a second, independently collected corpus. On
+A similar ordering appears for most detectors in a second, independently
+collected corpus. On
 ICNALE's topic-controlled opinion essays, native-speaker reference essays (ENS)
-are flagged \emph{most} in both conditions and by every detector family:
-perplexity 8.9\%$\to$23.1\% clean$\to$grammar-corrected, Fast-DetectGPT
-5.7\%$\to$16.9\%, and RoBERTa 4.9\%$\to$18.5\%, against 0.0--11.6\% across the
-ten learner regions. That two corpora collected by different teams, with
-different prompts and populations, place the native group at the top is the
-strongest evidence in this paper that the operative variable is not writer
-background. Figure~\ref{fig:register} suggests one possible explanation:
+are flagged \emph{most} in both conditions by four of the seven detectors. From
+clean to grammar-corrected text, their FAR rises from 8.9\% to 23.1\% for
+perplexity (learner regions after correction: 2.0--11.6\%), from 5.7\% to
+16.9\% for Fast-DetectGPT (0.0--6.9\%), from 4.9\% to 18.5\% for RoBERTa
+(1.1--17.0\%), and from 0.8\% to 7.7\% for Binoculars-lite (0.0--0.9\%). The
+other three detectors do not follow this pattern: DeBERTa flags Singapore
+essays slightly more often than native essays (18.4\% against 16.9\%), and for
+TF-IDF and the stylometric GBM at least one learner region exceeds the native
+rate. The native grammar-corrected cell holds only 65 essays, so these rates
+are uncertain. That two corpora collected by different teams, with
+different prompts and populations, place the native group at the top for the same four detectors is the strongest
+evidence in this paper that writer background alone does not explain the false
+accusations. Figure~\ref{fig:register} suggests one possible explanation:
 by median GPT-2 negative log-likelihood, ICNALE's \emph{native} prompt essays
 (2.81) sit closer to ChatGPT text (2.18) than any learner group does---closer
 even than the non-native TOEFL essays (3.11)---while open-register human
@@ -460,8 +468,11 @@ does not establish a causal mediation effect.}
 \subsection{Quality-adjusted evasion and composition}
 \label{sec:qaes}
 
-Composed pipelines are the worst case for every detector
-(Table~\ref{tab:leaderboard}), but composition also destroys meaning: only
+Among word- and sentence-level edits, the composed \texttt{launder\_lite}
+pipeline gives the lowest TPR for five of the seven detectors; for TF-IDF and
+the stylometric GBM, T5 paraphrasing alone is worse. Character-level noise can
+be more damaging still (\S\ref{sec:inversion}). Composition also destroys
+meaning: only
 81\% of depth-2 \texttt{launder\_lite} outputs retain embedding similarity
 $\geq 0.85$ to the original, against 95\% for single-step paraphrase, and
 \qaes{} discounts evasion accordingly (e.g., perplexity under
@@ -539,8 +550,8 @@ the evaluation pool because the transformation cache predates the most recent
 corpus expansion; per-condition sample sizes are reported in every table.
 (7) Single seed for the fine-tune; per-country fairness cells are $n \leq 180$
 and the public slice table does not yet include confidence intervals.
-(7) All experiments ran on one consumer GPU; scale is bounded accordingly.
-(8) Licensed corpora, model weights, and per-example score caches are not
+(8) All experiments ran on one consumer GPU; scale is bounded accordingly.
+(9) Licensed corpora, model weights, and per-example score caches are not
 distributed in this repository; only code, data recipes, and generated summary
 artifacts are committed.
 
