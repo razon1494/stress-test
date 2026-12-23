@@ -80,3 +80,13 @@ def test_load_icnale_parses_filename_convention(tmp_path):
     assert by_region["CHN"].meta["native"] is False
     assert by_region["ENS"].meta["native"] is True
     assert by_region["CHN"].meta["cefr"] == "B1_2"
+
+
+def test_gold_edits_that_share_a_start_offset_are_all_applied_in_order():
+    """472 of the 3,350 W&I+LOCNESS essays contain such edits."""
+    from stress_test.data.non_native import apply_gold_edits
+
+    insert_then_replace = [[0, [[0, 0, "X "], [0, 3, "ABC"]]]]
+    assert apply_gold_edits("abc def", insert_then_replace) == "X ABC def"
+    two_insertions = [[0, [[3, 3, ","], [3, 3, ";"]]]]
+    assert apply_gold_edits("abc def", two_insertions) == "abc,; def"
