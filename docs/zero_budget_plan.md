@@ -1,4 +1,8 @@
-# Execution roadmap and current status
+# Roadmap of the earlier benchmark (not maintained)
+
+> This plan describes the transformation benchmark whose results were withdrawn
+> in December 2026. The current study is described in the
+> [reproducibility guide](reproducibility.md).
 
 The project is designed for open-weight models and consumer-GPU or free-tier
 compute. This document distinguishes what is implemented from what remains on

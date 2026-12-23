@@ -4,102 +4,66 @@
 [![paper](https://github.com/razon1494/stress-test/actions/workflows/paper.yml/badge.svg)](https://github.com/razon1494/stress-test/actions/workflows/paper.yml)
 [![license](https://img.shields.io/badge/license-MIT-5b8c85.svg)](LICENSE)
 
-**S**emantic-preserving **T**ransformations for **R**obust **E**valuation of
-**S**ynthetic-text **S**creening
+Do AI-text detectors accuse people whose writing was only proofread?
 
-STRESS-Test is a research framework for evaluating whether AI-text detectors
-remain reliable after paraphrasing, translation, grammar correction, human
-editing, and character-level perturbations. Transformations are evaluated on
-both machine and human text at a fixed decision threshold, making evasion and
-false-accusation risk part of the same protocol.
+STRESS-Test scores the same human essays before and after editing and counts how
+many each detector flags as AI-written. The essays come from learners of English
+and native speakers, and were written before ChatGPT. The edits come from professional editors,
+trained annotators and a grammar-correction tool.
 
-**Research status:** thresholds are now calibrated
-on a **held-out `calib` split that shares no document with any evaluation
-record**, so the numbers below are out-of-sample. Remaining limitations:
-machine text comes from a single generator family (HC3) and is measured on a
-small machine-text pool; transformed conditions cover a subset of the current
-test pool; and the semantic-preservation cutoff still requires the planned
-human-validation study.
+[Paper draft](paper/main.tex) · [Full results](results/EDITING.md) ·
+[Reproduce it](docs/reproducibility.md) ·
+[Where each number comes from](docs/result_provenance.md)
 
-[Paper draft](paper/main.tex) · [Generated results](results/) ·
-[Reproducibility guide](docs/reproducibility.md) ·
-[Result provenance](docs/result_provenance.md)
+> **Correction, December 2026.** Earlier versions of this page said that native
+> writers were flagged most in two corpora. That was wrong. One set of native
+> essays had been counted twice, and the data had other errors. Those results are withdrawn. The files and a list
+> of what was wrong are in [`results/v0_superseded/`](results/v0_superseded/README.md).
 
-## Research questions
+## Main result
 
-1. Do clean-text accuracy and robustness rank detectors differently?
-2. How do realistic transformation pipelines affect detection at a frozen
-   operating threshold?
-3. Do benign edits to human writing increase false-accusation rates for
-   particular registers or writer groups?
-4. Which conclusions change when results are stratified by text difficulty,
-   domain, and detector mechanism?
+Each detector's threshold is set to flag 1% of unedited essays by other
+learners. The table shows the share of 656 honest learner essays flagged before
+and after editing, and the share of 192 AI essays on the same prompts that the
+detector catches. An asterisk marks a change that is significant after
+correction for all 36 main tests.
 
-## Preliminary results
+<!-- results:start -->
+| Detector | Professional edit | Grammar tool | AI essays caught |
+|---|---:|---:|---:|
+| TF-IDF + LR | 1.2% → 1.5% | 1.2% → 1.4% | 16.1% |
+| Stylometric GBM | 0.6% → 0.5% | 0.6% → 0.3% | 0.0% |
+| GPT-2 perplexity | 0.6% → 10.1%* | 0.6% → 4.7%* | 59.4% |
+| Fast-DetectGPT | 1.1% → 5.0%* | 1.1% → 3.5%* | 75.0% |
+| Binoculars (GPT-2 pair) | 0.9% → 11.7%* | 0.9% → 4.9%* | 70.8% |
+| Binoculars (Qwen2.5 pair) | 1.1% → 3.7%* | 1.1% → 2.3% | 44.8% |
+| RoBERTa (OpenAI) | 1.1% → 6.6%* | 1.1% → 5.2%* | 13.5% |
+| DeBERTa (HC3) | 0.3% → 7.2%* | 0.3% → 1.8%* | 74.5% |
+| Desklib v1.01 | 0.3% → 3.5%* | 0.3% → 1.5% | 100.0% |
+<!-- results:end -->
 
-The table below is generated from the per-domain calibration analysis at a
-target 1% false-positive rate, with every threshold fitted on the held-out
-`calib` split. Robustness Score (RS) is the mean retained TPR across
-transformed conditions; worst-case is the minimum TPR among the named
-transformation pipelines.
+- **Editing raises false accusations** for most detectors, whether a person or
+  software did it. The two simple classifiers that barely change also catch few
+  AI essays.
+- **AUROC can hide it.** Desklib separates unedited essays from AI essays almost
+  perfectly, yet still flags several times more essays once they are edited.
+- **Natives and learners:** which group is flagged more depends on the corpus,
+  so these data do not support a general claim in either direction.
+- **A partial fix:** setting the threshold on grammar-corrected essays brings the
+  rate back to about 1 to 2%. Most detectors then catch fewer AI essays.
 
-| Detector | Clean TPR | RS | Worst-case pipeline TPR | FAR after human editing |
-|---|---:|---:|---:|---:|
-| Binoculars-lite | **99.5%** | 0.771 | 68.0% | 6.2% |
-| GPT-2 perplexity | 98.6% | 0.698 | 75.3% | 6.8% |
-| Fast-DetectGPT | 98.1% | 0.763 | 52.6% | 4.6% |
-| DeBERTa-v3, HC3 fine-tune | 97.6% | 0.882 | **90.7%** | 9.4% |
-| OpenAI RoBERTa detector | 85.2% | 0.527 | 46.4% | 5.8% |
-| TF-IDF + logistic regression | 84.7% | **0.956** | 69.1% | 0.7% |
-| Stylometric GBM | 69.4% | 0.916 | 61.9% | 0.8% |
+## Limits
 
-What the current analysis suggests:
+- All detectors are open models. No commercial product was tested, and several
+  detectors use smaller language models than their original papers.
+- One grammar tool (CoEdIT-large) and one professional editing project were tested.
+- AI essays come from four open models with 4 to 8 billion parameters.
+- The effect was first seen in an exploratory analysis of mostly the same
+  essays, so it needs a replication on new ones.
 
-- Strong clean performance does not guarantee transformation robustness. The three
-  strongest clean detectors (98.1–99.5% TPR) fall to 52.6–75.3% TPR under the
-  laundering pipeline.
-- The supervised DeBERTa model retains the highest worst-case pipeline TPR, while
-  TF-IDF has the highest relative robustness at a lower clean TPR.
-- False-accusation rates vary substantially by detector, transformation, and
-  writing register — and the direction is the opposite of a simple
-  “non-native writers are penalized” account. Under held-out calibration,
-  **native writers of standardized prompt essays are the most-flagged group**
-  in both fairness corpora: LOCNESS natives reach 15.2% FAR after grammar
-  correction (GPT-2 perplexity) against 0.8–5.8% for CEFR A/B/C learners, and
-  ICNALE native (ENS) essays reach 23.1% against 2.0–11.6% for the ten learner
-  regions. This is consistent with detectors penalizing predictable registers
-  rather than writer background; it is not evidence of a causal mechanism.
-- Quality-adjusted evasion results are provisional until the semantic-similarity
-  cutoff has been checked against human judgments.
+## Try it
 
-Full generated tables are available in
-[PER_DOMAIN.md](results/PER_DOMAIN.md), [REPORT.md](results/REPORT.md),
-[FAIRNESS.md](results/FAIRNESS.md), [HARDNESS.md](results/HARDNESS.md), and
-[STATS.md](results/STATS.md).
-
-## Evaluation design
-
-- **Symmetric transformations:** apply each transformation to human and machine
-  text.
-- **Clean-only training:** trainable detectors do not see transformed text during
-  training.
-- **Frozen thresholds:** select a target operating point once and do not retune it
-  for each transformation.
-- **Document-level grouping:** keep a source document and all of its variants in
-  the same split.
-- **Reliability metrics:** report RS, worst-case performance, false-accusation
-  rate, calibration drift, quality-adjusted evasion, and hardness collapse.
-- **Cluster-aware inference:** resample source documents rather than individual
-  rows and correct paired comparisons for multiple testing.
-
-The current draft contains both pooled-threshold and per-domain sensitivity
-analyses. A separate held-out calibration set is required before the reported
-operating-point estimates should be treated as final.
-
-## Quickstart
-
-The lightweight installation runs the metric, statistics, split, detector, and
-transformation tests without downloading model weights:
+The tests need no model downloads and no corpora:
 
 ```bash
 git clone https://github.com/razon1494/stress-test.git
@@ -108,50 +72,27 @@ python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
 
-For the complete pipeline:
+The full study needs a GPU with 6 GB of memory and corpora that you must request
+from their owners. The [reproducibility guide](docs/reproducibility.md) lists the
+steps.
 
-```bash
-python -m pip install -e ".[models,data,dev]"
-python scripts/01_build_dataset.py --help
-python scripts/02_apply_transforms.py --help
-python scripts/03_run_detectors.py --help
-python scripts/04_make_report.py --help
-```
+## What is where
 
-Some fairness corpora require separate downloads and cannot be redistributed in
-this repository. See the [reproducibility guide](docs/reproducibility.md) before
-attempting a full run.
-
-## Repository map
-
-| Path | Purpose |
+| Path | Contents |
 |---|---|
-| [`src/stress_test/`](src/stress_test/) | Transformations, detectors, metrics, statistics, data utilities, and report generation |
-| [`scripts/`](scripts/) | Numbered experiment and analysis stages |
-| [`tests/`](tests/) | Unit tests for core research logic |
-| [`results/`](results/) | Committed generated summaries and structured outputs |
-| [`paper/`](paper/) | LaTeX manuscript draft and generated figure |
-| [`docs/`](docs/) | Reproduction instructions, annotation protocol, and related-work notes |
+| [`src/stress_test/`](src/stress_test/) | Data loading, detectors, statistics |
+| [`scripts/`](scripts/) | Numbered stages. The current study is 13 to 18, plus 08 for training |
+| [`tests/`](tests/) | Tests, including checks that the paper and this page match the results file |
+| [`results/`](results/) | Current results, and the withdrawn earlier ones |
+| [`data/generated/`](data/generated/) | The AI-written essays. Licensed corpora are not included |
+| [`paper/`](paper/) | Manuscript, tables and figure |
+| [`docs/`](docs/) | Reproduction steps, provenance and related work |
 
-## Current limitations
-
-- The machine-text core currently uses one generator family and one broad source
-  dataset (HC3), and TPR is measured on a small machine-text pool, so
-  detection-rate confidence intervals are wide.
-- Transformed conditions cover a subset of the current test pool because the
-  transformation cache predates the most recent corpus expansion; per-condition
-  sample sizes are reported in every table.
-- Semantic preservation is currently embedding-scored; the planned three-annotator
-  validation has not been completed.
-- The DeBERTa fine-tune uses one training seed, and Binoculars-lite is not the
-  original Falcon-7B model pair.
-- Several subgroup estimates have wide uncertainty because the cells are small.
-- Raw licensed corpora, model weights, and score caches are intentionally not
-  committed.
+The name stands for *Semantic-preserving Transformations for Robust Evaluation of
+Synthetic-text Screening*. The project began as a broader benchmark of text
+transformations, and that code is still here (stages 01 to 12).
 
 ## Citation
-
-Until a preprint is released, cite the software repository:
 
 ```bibtex
 @software{rahman2026stresstest,

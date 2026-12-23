@@ -1,0 +1,17 @@
+\begin{tabular}{lcccccccc}
+\toprule
+& \multicolumn{4}{c}{FAR before$\to$after professional edit, by level} & \multicolumn{4}{c}{AI essays caught, by generator} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Detector & A2 & B1.1 & B1.2 & B2+ & Llama & Mistral & Qwen2.5 & Qwen3.5 \\
+\midrule
+TF-IDF + LR & 0.8$\to$1.7 & 0.0$\to$0.0 & 1.0$\to$1.0 & 3.2$\to$3.8 & 25.0 & 14.6 & 25.0 & 0.0 \\
+Stylometric GBM & 0.8$\to$0.0 & 0.0$\to$1.1 & 1.0$\to$0.5 & 0.6$\to$0.0 & 0.0 & 0.0 & 0.0 & 0.0 \\
+GPT-2 perplexity & 0.0$\to$10.0 & 1.1$\to$12.2 & 0.5$\to$7.5 & 0.6$\to$10.9 & 89.6 & 89.6 & 58.3 & 0.0 \\
+Fast-DetectGPT & 0.0$\to$5.0 & 2.8$\to$8.3 & 0.5$\to$4.0 & 0.6$\to$2.6 & 100.0 & 100.0 & 95.8 & 4.2 \\
+Binoculars (GPT-2 pair) & 0.8$\to$12.5 & 0.0$\to$11.7 & 1.0$\to$10.0 & 1.9$\to$13.5 & 97.9 & 93.8 & 89.6 & 2.1 \\
+Binoculars (Qwen2.5 pair) & 0.0$\to$2.5 & 2.2$\to$5.6 & 0.5$\to$4.0 & 1.3$\to$1.9 & 66.7 & 41.7 & 68.8 & 2.1 \\
+RoBERTa (OpenAI) & 0.8$\to$8.3 & 1.7$\to$9.4 & 1.0$\to$4.5 & 0.6$\to$4.5 & 29.2 & 10.4 & 14.6 & 0.0 \\
+DeBERTa (HC3) & 0.0$\to$5.0 & 0.0$\to$8.9 & 0.5$\to$6.5 & 0.6$\to$7.7 & 97.9 & 100.0 & 95.8 & 4.2 \\
+Desklib v1.01 & 0.0$\to$1.7 & 0.0$\to$4.4 & 1.0$\to$3.5 & 0.0$\to$3.8 & 100.0 & 100.0 & 100.0 & 100.0 \\
+\bottomrule
+\end{tabular}

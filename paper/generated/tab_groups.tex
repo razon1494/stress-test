@@ -1,0 +1,17 @@
+\begin{tabular}{lccccccc}
+\toprule
+& \multicolumn{3}{c}{ICNALE (same prompts)} & \multicolumn{2}{c}{LOCNESS / W\&I} & \multicolumn{2}{c}{Liang et al.} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Detector & \shortstack{Native\\students} & \shortstack{Other\\natives} & Learners & Native & Learners & \shortstack{US\\students} & \shortstack{TOEFL\\writers} \\
+\midrule
+TF-IDF + LR & 2.0$\to$2.0 & 1.5$\to$1.5 & 1.2$\to$1.4 & 0.0$\to$0.0 & 1.5$\to$2.0 & 0.6$\to$1.9 & 3.3$\to$2.2 \\
+Stylometric GBM & 1.0$\to$1.0 & 0.0$\to$0.0 & 0.6$\to$0.3 & 2.0$\to$2.0 & 0.7$\to$0.5 & 0.0$\to$0.0 & 0.0$\to$1.1 \\
+GPT-2 perplexity & 11.5$\to$17.0 & 1.0$\to$1.0 & 0.6$\to$4.7 & 0.0$\to$2.0 & 1.3$\to$8.9 & 0.0$\to$1.3 & 4.4$\to$8.9 \\
+Fast-DetectGPT & 9.0$\to$19.0 & 2.5$\to$3.5 & 1.1$\to$3.5 & 2.0$\to$2.0 & 0.4$\to$3.1 & 3.2$\to$8.9 & 7.8$\to$15.6 \\
+Binoculars (GPT-2 pair) & 26.0$\to$41.0 & 5.0$\to$11.5 & 0.9$\to$4.9 & 0.0$\to$0.0 & 0.7$\to$5.0 & 0.0$\to$0.0 & 6.7$\to$11.1 \\
+Binoculars (Qwen2.5 pair) & 4.5$\to$11.0 & 1.5$\to$1.5 & 1.1$\to$2.3 & 0.0$\to$0.0 & 0.7$\to$3.8 & 0.0$\to$0.0 & 7.8$\to$11.1 \\
+RoBERTa (OpenAI) & 7.5$\to$18.5 & 0.5$\to$3.5 & 1.1$\to$5.2 & 0.0$\to$2.0 & 1.1$\to$9.1 & 1.3$\to$8.9 & 13.3$\to$26.7 \\
+DeBERTa (HC3) & 5.0$\to$9.0 & 2.0$\to$3.5 & 0.3$\to$1.8 & 0.0$\to$0.0 & 0.9$\to$5.3 & 1.3$\to$6.3 & 26.7$\to$38.9 \\
+Desklib v1.01 & 2.0$\to$6.0 & 2.5$\to$6.5 & 0.3$\to$1.5 & 0.0$\to$0.0 & 1.3$\to$7.6 & 1.3$\to$2.5 & 14.4$\to$24.4 \\
+\bottomrule
+\end{tabular}

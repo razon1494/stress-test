@@ -15,6 +15,8 @@ import numpy as np
 
 from stress_test.detectors.base import Detector
 
+POSITIONS_PER_CHUNK = 64
+
 
 @lru_cache(maxsize=3)
 def _causal_lm(model_name: str):
@@ -29,21 +31,31 @@ def _causal_lm(model_name: str):
     return tokenizer, model
 
 
-def _token_logprobs(model_name: str, text: str):
-    """Returns (token_logprobs, full_logits[1:], token_ids[1:]) for one text."""
+def _next_token_logits(model_name: str, text: str):
+    """Returns (logits, tokens they predict) for one text, on the model device."""
     import torch
-    import torch.nn.functional as F
 
     tokenizer, model = _causal_lm(model_name)
     ids = tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
     ids = {k: v.to(model.device) for k, v in ids.items()}
     with torch.no_grad():
         logits = model(**ids).logits[0]
-    targets = ids["input_ids"][0][1:]
-    logits = logits[:-1]
-    logprobs = F.log_softmax(logits.float(), dim=-1)
-    token_lp = logprobs.gather(-1, targets.unsqueeze(-1)).squeeze(-1)
-    return token_lp.cpu(), logprobs.cpu(), targets.cpu()
+    return logits[:-1], ids["input_ids"][0][1:]
+
+
+def _logprob_chunks(targets, *logits):
+    """Yields (targets, log-probabilities per model) a few positions at a time.
+    For a 150k vocabulary, the matrices for a whole text do not fit on a 6 GB
+    card next to two models."""
+    import torch.nn.functional as F
+
+    for start in range(0, len(targets), POSITIONS_PER_CHUNK):
+        part = slice(start, start + POSITIONS_PER_CHUNK)
+        yield targets[part], *(F.log_softmax(x[part].float(), dim=-1) for x in logits)
+
+
+def _observed(logprobs, targets):
+    return logprobs.gather(-1, targets.unsqueeze(-1)).squeeze(-1)
 
 
 class PerplexityDetector(Detector):
@@ -58,8 +70,9 @@ class PerplexityDetector(Detector):
     def score(self, texts: list[str]) -> np.ndarray:
         out = []
         for text in texts:
-            token_lp, _, _ = _token_logprobs(self.model_name, text)
-            out.append(float(token_lp.mean()))
+            logits, targets = _next_token_logits(self.model_name, text)
+            total = sum(_observed(lp, t).sum() for t, lp in _logprob_chunks(targets, logits))
+            out.append(float(total) / len(targets))
         return np.asarray(out)
 
 
@@ -74,16 +87,16 @@ class FastDetectGPT(Detector):
         self.model_name = model_name
 
     def score(self, texts: list[str]) -> np.ndarray:
-        import torch
-
         out = []
         for text in texts:
-            token_lp, logprobs, _ = _token_logprobs(self.model_name, text)
-            probs = torch.exp(logprobs)
-            mu = (probs * logprobs).sum(-1)
-            var = (probs * logprobs.square()).sum(-1) - mu.square()
-            denom = float(var.sum().clamp(min=1e-8).sqrt())
-            out.append(float((token_lp.sum() - mu.sum()) / denom))
+            logits, targets = _next_token_logits(self.model_name, text)
+            surplus = variance = 0.0
+            for t, logprobs in _logprob_chunks(targets, logits):
+                probs = logprobs.exp()
+                mu = (probs * logprobs).sum(-1)
+                surplus = surplus + (_observed(logprobs, t) - mu).sum()
+                variance = variance + ((probs * logprobs.square()).sum(-1) - mu.square()).sum()
+            out.append(float(surplus / variance.clamp(min=1e-8).sqrt()))
         return np.asarray(out)
 
 
@@ -96,20 +109,22 @@ class BinocularsLite(Detector):
 
     name = "binoculars_lite"
 
-    def __init__(self, observer: str = "gpt2", performer: str = "distilgpt2"):
+    def __init__(self, observer: str = "gpt2", performer: str = "distilgpt2",
+                 name: str = "binoculars_lite"):
         self.observer = observer
         self.performer = performer
+        self.name = name
 
     def score(self, texts: list[str]) -> np.ndarray:
-        import torch
-
         out = []
         for text in texts:
-            obs_lp, obs_logprobs, _ = _token_logprobs(self.observer, text)
-            _, perf_logprobs, _ = _token_logprobs(self.performer, text)
-            log_ppl = float(-obs_lp.mean())
-            perf_probs = torch.exp(perf_logprobs)
-            # cross-entropy of observer's predictions under performer's distribution
-            x_ent = float(-(perf_probs * obs_logprobs).sum(-1).mean())
-            out.append(-log_ppl / max(x_ent, 1e-8))
+            obs_logits, targets = _next_token_logits(self.observer, text)
+            perf_logits, _ = _next_token_logits(self.performer, text)
+            log_ppl = cross_entropy = 0.0
+            for t, observer, performer in _logprob_chunks(targets, obs_logits, perf_logits):
+                log_ppl = log_ppl - _observed(observer, t).sum()
+                # observer's predictions under the performer's distribution
+                cross_entropy = cross_entropy - (performer.exp() * observer).sum()
+            # both are sums over the same positions, so the means' ratio is the same
+            out.append(float(-log_ppl / cross_entropy.clamp(min=1e-8)))
         return np.asarray(out)

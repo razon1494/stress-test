@@ -50,12 +50,13 @@ def main() -> None:
                         "icnale_learner", "icnale_native")
     ]
     doc_native = {r.doc_id: bool(r.meta["native"]) for r in fairness_records}
-    # CEFR proficiency band (A/B/C from W&I, N for natives) — coarse band
-    # letter only, so A2.i and A2.ii pool together
+    # CEFR proficiency band (A/B/C from W&I, N for LOCNESS natives) — coarse
+    # band letter only, so A2.i and A2.ii pool together. ICNALE is excluded: it
+    # has its own table below, and pooling it here counted its natives twice.
     doc_band = {
         r.doc_id: (r.meta.get("cefr") or "")[:1]
         for r in fairness_records
-        if r.source_dataset in ("wi_locness", "icnale_we") and r.meta.get("cefr")
+        if r.source_dataset == "wi_locness" and r.meta.get("cefr")
     }
     # ICNALE first-language/country axis (ENS = native English reference)
     doc_region = {

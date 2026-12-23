@@ -1,0 +1,8 @@
+% Shared by main.tex, bea2027.tex and aied2027.tex.
+% \val{path} prints a result that scripts/18_paper_artifacts.py took from
+% results/editing.json. Do not type results by hand.
+\newcommand{\val}[1]{\ifcsname val@#1\endcsname\csname val@#1\endcsname\else
+  \errmessage{No value for #1: run scripts/18_paper_artifacts.py}\fi}
+\input{generated/numbers}
+% Red notes mark what the authors must fill in or confirm before submitting.
+\newcommand{\confirm}[1]{\textcolor{red}{[#1]}}

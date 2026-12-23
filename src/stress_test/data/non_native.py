@@ -108,11 +108,13 @@ def load_wi_locness(
 def apply_gold_edits(text: str, edits: list) -> str:
     """Applies the first annotator's character-offset edits (right-to-left so
     earlier offsets stay valid). Detection-only edits (None correction) are
-    skipped."""
+    skipped. Edits may share a start (an insertion before a replacement), so
+    ties are broken by end offset and then by annotation order."""
     if not edits:
         return text
     spans = [e for e in edits[0][1] if e[2] is not None]
-    for start, end, replacement in sorted(spans, key=lambda e: e[0], reverse=True):
+    ordered = sorted(enumerate(spans), key=lambda p: (p[1][0], p[1][1], p[0]), reverse=True)
+    for _, (start, end, replacement) in ordered:
         text = text[:start] + replacement + text[end:]
     return text
 

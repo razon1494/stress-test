@@ -1,0 +1,599 @@
+% BEA 2027 long paper: 8 pages of content; references, "Limitations" and appendices
+% do not count. Anonymous review, ACL format. Paper due 5 February 2027 (AoE).
+% The 2027 call was not posted when this was written, so this follows the BEA 2026
+% rules: https://sig-edu.org/bea/2026/submission. Check https://sig-edu.org/bea/2027.
+% Needs acl.sty and acl_natbib.bst from https://github.com/acl-org/acl-style-files
+% in this folder; those files must not be modified.
+% Build: latexmk -pdf bea2027.tex
+
+\documentclass[11pt]{article}
+\usepackage[review]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{xurl} % lets long links in the references break
+\emergencystretch=1em
+\input{common}
+
+\title{Edited, Not Generated: False Accusations of AI Use\\
+After Proofreading and Grammar Correction}
+
+\author{Anonymous submission}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+AI-text detectors are tested on untouched human writing, but students often have
+their writing proofread or run it through a grammar checker. We ask whether that
+gets honest writers accused. We take essays that learners of English wrote before
+ChatGPT and score each one before and after editing with
+\val{summary.n_detectors} open detectors, with every threshold set to flag 1\% of
+unedited essays by other writers. After professional editing,
+\val{summary.pro.n_up} of the \val{summary.n_detectors} detectors flag
+significantly more of the same essays, up to \val{summary.pro.max_after}. A
+grammar-correction tool raises the rate for \val{summary.gram.n_up} detectors on the
+same essays, and corrections by annotators who only fix errors raise it for
+\val{summary.ann.n_up} on a second corpus. The most accurate detector we test
+separates unedited human essays from AI essays almost perfectly, yet flags
+\val{detectors.desklib.own.ann.after} of annotator-corrected essays. Native
+writers are affected too, and whether natives or learners are flagged more depends
+on the corpus. Setting the threshold on grammar-corrected essays brings the rate
+down to between \val{summary.remedy.min} and \val{summary.remedy.max}, but
+\val{summary.remedy.n_fewer} detectors then catch fewer AI essays. We
+recommend that detectors be calibrated on edited human writing and that evaluations
+report false accusations on it.
+\end{abstract}
+
+\section{Introduction}
+
+A student writes an essay, asks a tutor to proofread it or runs it through a
+grammar checker, and hands it in. Every idea in it is the student's own. If the
+teacher's AI-text detector flags the essay, the accusation is false, and the
+student has little to disprove it with.
+
+Detectors are mostly evaluated on two clean piles of text: writing that no one
+has touched since a person wrote it, and writing that came straight out of a
+language model. Much student writing is neither. It is written by a person and
+then edited, by someone else or by software. Learners of English have the most
+reason to seek that help, so any penalty for being edited is likely to reach
+them first.
+
+Earlier work leaves this case open. Studies of bias compare unedited essays by
+native and non-native writers, and they disagree
+\citep{liang2023gpt,stowe2025bias,alali2026czech}. Studies of ``polished'' text
+use a language model as the editor \citep{saha2025almost}, so whether the
+result still counts as human writing is debatable. The closest study compares
+research manuscripts before and after professional editing
+\citep{park2026style}. It finds that some detectors flag more after editing and
+some fewer, but it uses one fixed cutoff of 0.5 for every detector and does not
+examine learner essays, grammar software, or native writers.
+
+We take essays by learners of English and
+compare each one with its own edited version. The essays were written before
+ChatGPT existed, so we know that people wrote them. We ask four questions:
+
+\begin{enumerate}
+  \item Does editing raise the share of honest essays that are flagged, when
+        each detector's threshold is set to flag 1\% of unedited essays?
+  \item Does it matter who edits: a professional, an annotator who corrects
+        only errors, or grammar software?
+  \item Does the effect fall on learners, on native writers, or on both?
+  \item Can a better choice of threshold remove the effect, and what does that
+        cost in detecting real AI text?
+\end{enumerate}
+
+The answer to the first question is yes for \val{summary.pro.n_up} of the
+\val{summary.n_detectors} detectors we test. Both human editors and software cause
+the effect, and it reaches native writers as well as learners. Setting the threshold
+on essays that have been through a grammar tool largely removes it, at a cost in
+detection that ranges from nothing to most of a detector's power.
+
+Our contributions are:
+\begin{itemize}
+  \item a paired test of nine open detectors on the same essays before and after
+        editing, with thresholds frozen in advance and uncertainty in the threshold
+        carried into every interval;
+  \item a comparison of professional editors, error annotators, grammar software and
+        GPT-4 as editors;
+  \item an edit-aware threshold that needs only a grammar tool and unedited essays,
+        with its cost in detection; and
+  \item code, machine-written essays and all aggregate results, at
+        \confirm{anonymized repository link}.
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Bias against non-native writers.} \citet{liang2023gpt} found that
+seven detectors flagged more than half of 91 TOEFL essays while rarely flagging
+essays by US students, and tied this to the essays' low perplexity. Later results are mixed.
+\citet{stowe2025bias} test 16 detectors on US school essays and find that
+English-language learners are flagged more often, with small effects.
+\citet{alali2026czech} find no systematic bias in Czech and no lower perplexity
+for non-native writers. \citet{basu2025baid} report uneven detector performance across many
+subgroups. All of these compare different people's essays. We compare
+each essay with an edited copy of itself, which holds the writer, the topic and
+the ideas fixed.
+
+\paragraph{Edited human text.} \citet{saha2025almost} show that detectors flag
+human text after even light polishing by a language model. \citet{park2026style}
+study 135,389 documents, mostly research manuscripts by non-native authors, before and after professional
+editing. At a cutoff of 0.5, the false-positive rate rises for four of
+their 13 detectors, falls for four and barely moves for five. We differ in
+three ways. We set each threshold on separate human essays at a low
+false-positive rate, as a careful institution would. We study learner essays.
+And we compare human editors with grammar software on the same essays.
+\citet{weberwulff2023testing} report a related effect on a small scale: across 14
+tools, accuracy on human texts fell by 20\% when the texts had been written in
+another language and machine-translated into English.
+
+\paragraph{Thresholds.} Several studies argue that detectors should be judged at a fixed low
+false-positive rate rather than by AUROC
+\citep{dugan2024raid,krishna2023paraphrasing,ayoobi2025shield}. DetectRL also
+perturbs human text, but reports AUROC and F1 \citep{wu2024detectrl}.
+\citet{janga2026short} show that a threshold set on long text fails on short text. We
+show a similar failure when a threshold set on unedited text is applied to
+edited text.
+
+\section{Data}
+\label{sec:data}
+
+\paragraph{Learner essays.} ICNALE \citep{ishikawa2023icnale} collects essays
+of about 200 to 300 words by college students in ten Asian countries and
+regions, on two fixed prompts (part-time jobs and banning smoking in
+restaurants). Writers could use a spell-checker, so ``unedited'' here means not
+edited by anyone else. Its Edited Essays module \citep{ishikawa2018edited} contains
+\val{counts.icnale_learner.test.texts} of these essays by
+\val{counts.icnale_learner.test.writers} learners, each with a version revised
+by a professional editor. The editors had to make the essay fully
+intelligible and were not allowed to change its content. The module was built between
+2015 and 2018, before chatbots could have written or edited these
+essays.\footnote{Version 3.0 (2023) added eight more writers.} W\&I, released for the
+BEA-2019 shared task \citep{bryant2019bea}, contains essays that
+learners of all levels submitted to an online writing tool, with corrections by trained
+annotators. We apply each annotator's corrections to produce the corrected
+essay.
+
+\paragraph{Native essays.} ICNALE includes \val{counts.icnale_native.test.texts}
+essays by \val{counts.icnale_native.test.writers} native speakers on the same
+two prompts: \val{detectors.perplexity.native_types.clean.student.writers} college
+students, \val{detectors.perplexity.native_types.clean.teacher.writers} teachers
+and \val{detectors.perplexity.native_types.clean.other.writers} other adults. LOCNESS \citep{granger1998locness} adds
+\val{counts.locness.test.texts} essays by native-speaking students. From
+\citet{liang2023gpt} we use \val{counts.toefl.test.texts} TOEFL essays and
+\val{counts.student_essay.test.texts} essays by US students.
+
+\paragraph{Four ways to edit an essay.} \emph{Professional}: the ICNALE editors'
+version. \emph{Annotator}: W\&I corrections, which fix errors and leave the rest
+alone. \emph{Grammar tool}: CoEdIT-large \citep{raheja2023coedit}, an open
+770M-parameter model, asked to ``fix grammatical errors in this sentence'' for
+each sentence. We use it because its instruction and output are fully
+inspectable, unlike commercial checkers. \emph{LLM polish}: the GPT-4 rewrites
+of the TOEFL essays released by \citet{liang2023gpt}, as a reference point for
+heavy rewriting. The median share of words changed is
+\val{words_changed.icnale_learner|pro_edit} for professional edits,
+\val{words_changed.wi_learner|annotator_edit} for annotators,
+\val{words_changed.icnale_learner|grammar_correct} (ICNALE) and
+\val{words_changed.wi_learner|grammar_correct} (W\&I) for the grammar tool, and
+\val{words_changed.toefl|gpt4_polish} for GPT-4.
+
+\paragraph{Machine essays.} To measure detection on the same task, we generated
+\val{counts.icnale_machine.test.texts} essays on the two ICNALE prompts with four
+open models: Qwen3.5 4B, Qwen2.5 7B, Llama 3.1 8B and Mistral 7B. A quarter of the requests each used a plain
+prompt or asked for a classroom style, a personal example, or simple words.
+
+\paragraph{Preparing the text.} The corpora differ in line breaks, quotation
+marks and other characters that editing tools rewrite. We normalize these in
+every version of every essay, so that a detector cannot react to formatting
+alone. We drop texts under 50 words and exact duplicates.
+
+\paragraph{Splits.} We split by writer, not by essay. Learners whose essays were professionally edited
+are always in the test set. Up to 80 other ICNALE learners per region
+(\val{counts.icnale_learner.calib.texts} essays) and half of the W\&I writers
+(\val{counts.wi_learner.calib.texts} essays) are used only to set thresholds.
+The supervised detectors we train use question-answer pairs from HC3
+\citep{guo2023hc3} and no essays.
+
+\section{Method}
+\label{sec:method}
+
+\paragraph{Detectors.} We test \val{summary.n_detectors} detectors of three
+kinds. \emph{Likelihood-based}: GPT-2 perplexity; Fast-DetectGPT
+\citep{bao2024fastdetectgpt} with GPT-2 Large; and Binoculars
+\citep{hans2024binoculars} with two small model pairs, GPT-2 with DistilGPT-2 and
+Qwen2.5-0.5B with its instruction-tuned version, in place of the original
+Falcon-7B pair. \emph{Trained by others}: OpenAI's
+RoBERTa detector for GPT-2 output \citep{solaiman2019release}, and Desklib
+v1.01 \citep{desklib2025}, a recent open detector that is one of four audited by
+\citet{basu2025baid}. \emph{Trained by us on HC3}:
+DeBERTa-v3-base \citep{he2023debertav3}, a TF-IDF classifier, and a classifier
+on seven style features. We train DeBERTa with three seeds, use the
+first in all tests, and report the spread. DeBERTa is trained on the first 256
+tokens of each answer and reads the first 512 tokens of each essay.
+
+\paragraph{Threshold.} A detector $d$ flags an essay $x$ when its score
+$s_d(x)$ exceeds a threshold $t_d$. We set $t_d$ at the 99th percentile of
+$\{s_d(x) : x \in C\}$, where $C$ is a set of unedited calibration essays, so that
+the detector flags about 1\% of honest, unedited writing. The
+calibration essays come from other writers in the same corpus. (LOCNESS is too small to
+calibrate on, so it uses the W\&I threshold, and the essays from
+\citet{liang2023gpt} use a threshold set on
+\val{counts.hc3_human.calib.texts} human answers from HC3.) The threshold is
+then frozen. The \emph{false-accusation rate} (FAR) is the share of
+human-written test essays above it.
+
+\paragraph{Statistics.} Each comparison is paired: the same essays before and
+after editing. Writers contribute more than one essay, so all inference treats
+the writer as the unit. Confidence intervals are 95\% bootstrap intervals that
+resample test writers and, in the same draw, resample calibration writers and
+recompute the threshold. Without the second step the intervals ignore that the
+99th percentile is itself an estimate. We test each change with a sign-flip permutation test over
+writers and apply Holm's correction over the \val{n_tests} tests of the main
+analysis (every detector, two corpora, two kinds of editing each).
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Editing raises false accusations}
+
+\begin{table*}[t]
+\centering
+\resizebox{\textwidth}{!}{\input{generated/tab_editing}}
+\caption{False-accusation rate (\%) before$\to$after editing the same essays, with
+the 95\% interval of the change in points. Thresholds flag 1\% of unedited
+calibration essays. Bold: the change is significant after Holm's correction over
+\val{n_tests} tests ($p<0.05$).}
+\label{tab:editing}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/editing_effect.pdf}
+\caption{Share of honest essays flagged before and after editing. The dashed line
+is the 1\% rate that each threshold was set to give. Grey bars are 95\% intervals
+for the rate after editing.}
+\label{fig:editing}
+\end{figure*}
+
+Table~\ref{tab:editing} and Figure~\ref{fig:editing} show the main result. On
+unedited essays the thresholds behave as intended: no detector flags more than
+\val{summary.pro.max_before} of the ICNALE test essays or
+\val{summary.ann.max_before} of the W\&I ones. After professional editing,
+\val{summary.pro.n_up} of \val{summary.n_detectors} detectors flag significantly
+more, up to \val{summary.pro.max_after}. The grammar tool raises the rate for
+\val{summary.gram.n_up} detectors on the same essays, up to
+\val{summary.gram.max_after}. On W\&I, annotators' corrections raise it for
+\val{summary.ann.n_up} detectors, up to \val{summary.ann.max_after}, and the
+grammar tool for \val{summary.wigram.n_up}, up to \val{summary.wigram.max_after}.
+No detector flags significantly fewer essays after any of the four edits.
+
+The change goes almost entirely one way. Counting each detector's decision on each
+essay, professional editing turns \val{summary.pro.newly} correct decisions into
+false accusations and corrects only \val{summary.pro.cleared}.
+
+The TF-IDF and style-feature classifiers do not change significantly. That does not
+make them safer choices, because they catch only
+\val{detectors.tfidf_logreg.detection.tpr.rate} and
+\val{detectors.stylometric_gbm.detection.tpr.rate} of the AI essays.
+
+\subsection{Professionals, annotators and software}
+
+On the same ICNALE essays, professionals change
+\val{words_changed.icnale_learner|pro_edit} of the words and the grammar tool
+\val{words_changed.icnale_learner|grammar_correct}. All
+\val{summary.pro.n_up} detectors that respond to editing also flag more of the
+professionals' versions than of the tool's. The gap is widest for the GPT-2 Binoculars pair
+(\val{detectors.binoculars_lite.pro_vs_tool.after} against
+\val{detectors.binoculars_lite.pro_vs_tool.before}), DeBERTa
+(\val{detectors.deberta_hc3_s0.pro_vs_tool.after} against
+\val{detectors.deberta_hc3_s0.pro_vs_tool.before}) and GPT-2 perplexity
+(\val{detectors.perplexity.pro_vs_tool.after} against
+\val{detectors.perplexity.pro_vs_tool.before}). It is not significant for
+Fast-DetectGPT ($p=\val{detectors.fast_detect_gpt.pro_vs_tool.p}$) or RoBERTa
+($p=\val{detectors.roberta_openai.pro_vs_tool.p}$). These follow-up tests are not
+part of the \val{n_tests} and are not corrected. On W\&I, where annotators and the
+tool change similar amounts, the rates are also similar.
+
+For perplexity, the shift in score closely follows the size of the edit: the rank
+correlation is \val{detectors.perplexity.dose.pro.rho} for professional edits, and
+\val{detectors.perplexity.dose.pro.share_moved_toward_machine} of the essays move
+toward the ``machine'' side. This is what the method predicts. Errors are
+improbable under a language model, so removing them makes text more probable. For
+the other six detectors that respond to editing the correlation is weaker, from
+\val{detectors.binoculars_qwen.dose.pro.rho} for the Qwen2.5 Binoculars pair to
+\val{detectors.binoculars_lite.dose.pro.rho} for the GPT-2 pair, though most essays
+still move toward ``machine''.
+
+Rewriting by GPT-4 behaves differently. It changes
+\val{words_changed.toefl|gpt4_polish} of the words in the
+\val{counts.toefl.test.texts} TOEFL essays. Two detectors then flag far more of them:
+Desklib goes from \val{detectors.desklib.general.polish.before} to
+\val{detectors.desklib.general.polish.after} and DeBERTa from
+\val{detectors.deberta_hc3_s0.general.polish.before} to
+\val{detectors.deberta_hc3_s0.general.polish.after}. RoBERTa and the four
+likelihood-based detectors flag almost none. RoBERTa falls from
+\val{detectors.roberta_openai.general.polish.before} to
+\val{detectors.roberta_openai.general.polish.after}, while the grammar tool raises
+its rate on the same essays to \val{detectors.roberta_openai.general.toeflgram.after}.
+With such a detector, a student who fixes grammar runs a higher risk than one who has
+GPT-4 rewrite the essay.
+
+\subsection{Learners and native writers}
+
+\begin{table*}[t]
+\centering
+\resizebox{\textwidth}{!}{\input{generated/tab_groups}}
+\caption{False-accusation rate (\%) by writer group, before$\to$after the grammar
+tool. ICNALE groups share prompts and the learner threshold; LOCNESS and W\&I
+share the W\&I threshold; the essays from \citet{liang2023gpt} use the HC3
+threshold. ``Other natives'' are teachers and other adults. Compare groups only
+within a corpus.}
+\label{tab:groups}
+\end{table*}
+
+Table~\ref{tab:groups} compares groups within each corpus. These differences are
+descriptive. They are not among the changes we test for significance.
+
+Neither simple story holds. Among the TOEFL and US student essays, most detectors
+flag learners more often, as \citet{liang2023gpt} reported. In ICNALE, where everyone
+wrote on the same prompts, most detectors flag \emph{native} writers more often, even
+before any editing. For the likelihood-based detectors, most of that comes from native
+college students:
+Binoculars (GPT-2 pair) flags
+\val{detectors.binoculars_lite.native_types.clean.student.rate} of their
+unedited essays, against
+\val{detectors.binoculars_lite.groups.natpair.clean.learner.rate} of learners'
+essays. Native teachers are at
+\val{detectors.binoculars_lite.native_types.clean.teacher.rate} and other native
+adults at \val{detectors.binoculars_lite.native_types.clean.other.rate}. In LOCNESS,
+almost no native essay is flagged, but there are only
+\val{counts.locness.test.texts}.
+
+Correction by the grammar tool raises the rates of ICNALE's native writers as well,
+for the same \val{summary.pro.n_up} detectors. RoBERTa goes from
+\val{detectors.roberta_openai.own.natgram.before} to
+\val{detectors.roberta_openai.own.natgram.after}, although the tool changes
+only \val{words_changed.icnale_native|grammar_correct} of their words. In LOCNESS
+the tool adds at most one flagged essay per detector. Being edited can therefore be a risk for both groups. Learners may still carry more of it if they seek
+editing more often.
+
+\subsection{AUROC hides the problem, and a different threshold reduces it}
+
+\begin{table*}[t]
+\centering
+\small
+\input{generated/tab_detection}
+\caption{Detection on the ICNALE prompts. AUROC compares AI essays with learner
+essays before and after professional editing. FAR (\%) is on professionally edited
+essays and TPR (\%) is the share of AI essays caught. The usual threshold is set on
+unedited calibration essays, the edit-aware one on the same essays after the
+grammar tool.}
+\label{tab:detection}
+\end{table*}
+
+Table~\ref{tab:detection} adds the AI essays. Desklib has an AUROC of
+\val{detectors.desklib.detection.auroc.clean} with unedited essays and
+\val{detectors.desklib.detection.auroc.pro_edit} with professionally edited ones.
+By that measure nothing has changed. At the frozen threshold, its FAR has gone from
+\val{detectors.desklib.own.pro.before} to \val{detectors.desklib.own.pro.after}.
+The RoBERTa detector shows the other extreme. Against professionally edited essays
+its AUROC is \val{detectors.roberta_openai.detection.auroc.pro_edit}, so it can
+barely tell them from AI essays at all.
+
+The threshold can take editing into account. We ran the calibration essays through
+the grammar tool and took the 99th percentile again. No professional edits were
+used, so the test is whether correction by software stands in for human
+editing. It mostly does: with this threshold, the FAR on professionally edited
+essays lies between \val{summary.remedy.min} and \val{summary.remedy.max} for every
+detector. It falls from \val{detectors.perplexity.own.pro.after} to
+\val{detectors.perplexity.remedy.icnale_pro_edit.rate} for GPT-2 perplexity and
+from \val{detectors.deberta_hc3_s0.own.pro.after} to
+\val{detectors.deberta_hc3_s0.remedy.icnale_pro_edit.rate} for DeBERTa. The Qwen2.5
+Binoculars pair benefits least, going from
+\val{detectors.binoculars_qwen.own.pro.after} to
+\val{detectors.binoculars_qwen.remedy.icnale_pro_edit.rate}.
+
+The price is paid in detection, and it depends on the detector. Desklib still
+catches \val{detectors.desklib.remedy.tpr.rate} of the AI essays. DeBERTa drops from
+\val{detectors.deberta_hc3_s0.detection.tpr.rate} to
+\val{detectors.deberta_hc3_s0.remedy.tpr.rate}, GPT-2 perplexity from
+\val{detectors.perplexity.detection.tpr.rate} to
+\val{detectors.perplexity.remedy.tpr.rate}, and RoBERTa from
+\val{detectors.roberta_openai.detection.tpr.rate} to
+\val{detectors.roberta_openai.remedy.tpr.rate}.
+
+\subsection{Robustness}
+
+\begin{table*}[t]
+\centering
+\resizebox{0.86\textwidth}{!}{\input{generated/tab_alpha}}
+\caption{False-accusation rate (\%) before$\to$after professional editing (ICNALE)
+at other target rates, and with a threshold set on general web answers (HC3).}
+\label{tab:alpha}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\resizebox{\textwidth}{!}{\input{generated/tab_slices}}
+\caption{Left: false-accusation rate (\%) before$\to$after professional editing
+(ICNALE) by the writer's CEFR level. Right: share (\%) of AI essays caught, by the model
+that wrote them (48 essays each).}
+\label{tab:slices}
+\end{table*}
+
+The effect does not depend on the 1\% target. For GPT-2 perplexity, professional
+editing raises the FAR from \val{detectors.perplexity.alpha.pro.0_005.before} to
+\val{detectors.perplexity.alpha.pro.0_005.after} at a 0.5\% target and from
+\val{detectors.perplexity.alpha.pro.0_05.before} to
+\val{detectors.perplexity.alpha.pro.0_05.after} at 5\%
+(Table~\ref{tab:alpha}). A threshold set on general web answers instead of
+essays changes the starting point a great deal. Five detectors still flag many more
+essays after editing, up to
+\val{detectors.deberta_hc3_s0.general.pro.after} for DeBERTa, while the two Binoculars
+pairs flag almost no ICNALE essay, edited or not. The three DeBERTa seeds differ in
+size but not in direction: after professional editing they flag between
+\val{summary.seeds_pro.min} and \val{summary.seeds_pro.max} of essays. The
+rate rises at every proficiency level for all \val{summary.pro.n_up} detectors that
+respond to editing, with no steady trend from low to high (Table~\ref{tab:slices}). It also rises, on average over
+the detectors, for learners from all ten countries and regions
+(Table~\ref{tab:regions}).
+
+Detection depends heavily on the generator (Table~\ref{tab:slices}). Most detectors
+that catch nearly all Llama and Mistral essays miss almost all essays by Qwen3.5, the
+newest of the four models.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{For teachers and institutions.} A detector's advertised false-positive
+rate describes writing nobody has edited. For essays that were proofread or
+grammar-checked, the real rate can be several times higher. A flag on such an essay
+is weak evidence, and a student who says ``I only had it proofread'' is describing
+something that does trigger these detectors.
+
+\paragraph{For people who build and test detectors.} Report false accusations on
+edited human text, at a stated threshold, next to the usual numbers. AUROC can miss
+the problem. The test is cheap: run a set of human essays through a
+grammar tool and count the flags again. The same essays can set the threshold. If a
+detector loses most of its power at that threshold, it was relying on signs that
+corrected human writing shares.
+
+\paragraph{For the debate on bias.} Our corpora disagree about whether natives or
+learners are flagged more, which may help explain why published studies disagree.
+Comparing different people's essays mixes the writer's first language with the
+prompt, the length and the kind of writer. In ICNALE, native students are flagged
+far more often than native teachers by several detectors, though both are native
+speakers. Comparing an essay with its own edited version avoids this.
+
+\section{Conclusion}
+
+Honest essays are flagged more often after someone fixes their English. This holds
+for \val{summary.pro.n_up} of \val{summary.n_detectors} open detectors after
+professional editing. Grammar software has the same kind of effect as human editors,
+and in ICNALE native writers are affected as well as learners. A threshold set on
+corrected essays brings the rate close to its target, but most detectors then catch
+fewer AI essays. Until detectors are calibrated
+this way, a flag on an edited essay should not be used as evidence against its writer.
+
+\section*{Limitations}
+
+\paragraph{The main effect was not a surprise to us.} We first saw it in an exploratory
+analysis of an earlier version of this data. That version had errors in
+grouping and splitting, which we fixed before this analysis. We then froze the
+design and scored all essays again, but most of the test essays are the same. The
+effect needs a replication on essays we have not seen.
+
+\paragraph{Detectors.} All detectors are open. We did not test commercial
+products, and our results do not show how they behave. The likelihood-based detectors use
+small models, and the DeBERTa, TF-IDF and style-feature detectors learned from
+short answers rather than essays.
+
+\paragraph{Editing.} We test one grammar tool. Commercial
+checkers may change more or less than CoEdIT does. The professional edits come from a
+single project with its own guidelines.
+
+\paragraph{Writing.} ICNALE has two prompts and learners from Asia only. The
+native groups come from separate sources, and only the ICNALE natives wrote on the same prompts as the learners.
+Detection rates rest on \val{counts.icnale_machine.test.texts} essays by four open models of 4 to 8 billion
+parameters; larger models may be harder to detect. The AI essays are also
+somewhat longer than the learners' essays, which may help some detectors.
+
+\section*{Ethical Considerations}
+
+We use only existing corpora, under their licenses, and publish no essay text.
+ICNALE may not be redistributed, so we release code that rebuilds the study
+from the original files, along with the machine essays and all aggregate
+results. Our findings could help someone evade a detector by editing its input, but
+that is already well known. We think the larger risk is on the other side:
+people being punished for work they did themselves.
+
+\section*{Use of AI Assistants}
+
+An AI assistant (Claude, Anthropic) was used to write analysis code and to draft and
+revise the text of this paper. \confirm{Authors: correct this statement if needed, say
+what you checked yourselves, then delete this note. ACL also asks for this in the
+Acknowledgements of the final version and in the Responsible NLP checklist, if BEA uses
+one.}
+
+\bibliography{references}
+
+\appendix
+
+\section{Implementation Details}
+\label{sec:details}
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+Detector & Model or features & Input limit & Score \\
+\midrule
+TF-IDF + LR & word 1--2-grams, character 2--4-grams & none & probability of AI \\
+Stylometric GBM & seven style features & none & probability of AI \\
+GPT-2 perplexity & GPT-2 & 512 tokens & mean log-probability \\
+Fast-DetectGPT & GPT-2 Large & 512 tokens & analytic curvature \\
+Binoculars (GPT-2 pair) & GPT-2, DistilGPT-2 & 512 tokens & negative Binoculars ratio \\
+Binoculars (Qwen2.5 pair) & Qwen2.5-0.5B-Instruct, Qwen2.5-0.5B & 512 tokens & negative Binoculars ratio \\
+RoBERTa (OpenAI) & RoBERTa-base output detector & 512 tokens & classifier logits \\
+DeBERTa (HC3) & DeBERTa-v3-base, trained by us & 512 tokens & classifier logits \\
+Desklib v1.01 & DeBERTa-v3-large, as published & 768 tokens & classifier logit \\
+\bottomrule
+\end{tabular}
+\caption{Detectors as run. Binoculars pairs are given as observer, performer. Higher
+scores mean more machine-like.}
+\label{tab:detectors}
+\end{table*}
+
+Table~\ref{tab:detectors} lists the detectors as we ran them.
+
+\paragraph{Detectors we train.} All are fit on the HC3 training split
+(\val{counts.hc3_human.train.texts} human and \val{counts.hc3_ai.train.texts} ChatGPT
+answers). The TF-IDF detector is a logistic regression on up to 50,000 word and 50,000
+character features. The style features are the mean, standard deviation and range of
+sentence length, mean word length, type-token ratio, punctuation density and number of
+sentences, with gradient boosting. DeBERTa is trained for three epochs with a learning
+rate of $2\times10^{-5}$ and an effective batch size of 16, on the first 256 tokens of each
+answer. We keep the epoch with the best validation accuracy.
+
+\paragraph{Grammar tool.} CoEdIT-large corrects one sentence at a time with greedy
+decoding and the instruction ``Fix grammatical errors in this sentence:''. Run-on
+sentences of more than 80 words are cut into pieces first, so that the output limit of
+256 tokens cannot remove part of an essay.
+
+\paragraph{Machine essays.} Each model writes 48 essays, half on each prompt, with
+temperature 0.8 and top-$p$ 0.95. The request is: ``Do you agree or disagree with the
+following statement? \emph{[statement]} Write an essay of 200 to 300 words giving reasons
+and specific details to support your opinion. \emph{[style]} Output only the essay text,
+without a title or headings.'' The statements are ICNALE's: ``It is important for college
+students to have a part-time job'' and ``Smoking should be completely banned at all the
+restaurants in the country.'' The style is empty or one of: ``Write the way a college
+student would write in class.''; ``Include a specific example from your own
+experience.''; ``Use simple words and short sentences.''
+
+\paragraph{Statistics.} Intervals use 2,000 bootstrap draws and tests use 100,000
+sign flips.
+
+\section{Results by Region}
+\label{sec:appendix}
+
+Table~\ref{tab:regions} breaks the ICNALE results down by the learners' country or
+region. With 40 to 80 essays per region, the differences between regions are too
+uncertain to interpret.
+
+\begin{table}[t]
+\centering
+\resizebox{\columnwidth}{!}{\input{generated/tab_regions}}
+\caption{False-accusation rate (\%) for ICNALE learners by country or region, averaged
+over the \val{summary.n_detectors} detectors.}
+\label{tab:regions}
+\end{table}
+
+\end{document}

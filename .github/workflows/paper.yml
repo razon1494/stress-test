@@ -25,7 +25,7 @@ jobs:
           test -s paper/main.pdf
           test -s paper/main.bbl
           grep -Fq '\bibitem' paper/main.bbl
-          grep -Fq 'figures/perplexity_by_corpus.pdf' paper/main.log
+          grep -Fq 'figures/editing_effect.pdf' paper/main.log
           if grep -Eq 'Citation .* undefined|Reference .* undefined|There were undefined (citations|references)' paper/main.log; then
             grep -E 'Citation .* undefined|Reference .* undefined|There were undefined (citations|references)' paper/main.log
             exit 1

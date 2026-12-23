@@ -1,573 +1,517 @@
-% STRESS-Test — working draft v0.3 (not a released preprint)
-% Build: pdflatex main && bibtex main && pdflatex main && pdflatex main
-% (or upload the paper/ folder to Overleaf)
-% Reported numbers are synchronized with the generated artifacts in results/.
+% Working draft. Every result in the text is written \val{path} and filled from
+% results/editing.json by scripts/18_paper_artifacts.py; do not type numbers by hand.
+% Build: latexmk -pdf main.tex
 
 \documentclass[11pt]{article}
 \usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage[utf8]{inputenc}
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{microtype}
-\usepackage{placeins}
+\usepackage{xcolor}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[colorlinks=true,citecolor=blue,linkcolor=blue,urlcolor=blue]{hyperref}
-\usepackage{xcolor}
 \hypersetup{
-  pdftitle={STRESS-Test: Measuring the Reliability of AI-Text Detectors Under Real-World Transformations},
+  pdftitle={Edited, Not Generated: False Accusations of AI Use After Proofreading and Grammar Correction},
   pdfauthor={Mohammad Arifur Rahman},
-  pdfsubject={Robust evaluation of AI-text detectors},
-  pdfkeywords={AI-text detection, robustness, false-positive rate, trustworthy NLP}
+  pdfkeywords={AI-text detection, false positives, learner writing, grammatical error correction}
 }
 \emergencystretch=2em
-\newcommand{\qaes}{\textsc{qaes}}
-\newcommand{\stresstest}{STRESS-Test}
+\setlength{\belowcaptionskip}{5pt}
+\input{common}
 
-\title{\stresstest: Measuring the Reliability of AI-Text Detectors\\
-Under Real-World Transformations}
+\title{Edited, Not Generated: False Accusations of AI Use\\
+After Proofreading and Grammar Correction}
 
 \author{Mohammad Arifur Rahman\\
 \texttt{rahman.arif.cse@gmail.com}\\
-\small Code and data: \url{https://github.com/razon1494/stress-test}}
+\small Code: \url{https://github.com/razon1494/stress-test}}
 
 \date{}
 
 \begin{document}
 \maketitle
 
-\begin{quote}
-\small\textbf{Draft status.} This is a working draft in preparation; it has not been submitted for publication.
-Reported results are preliminary: semantic-preservation thresholds have not yet
-received the planned human validation, and the held-out calibration split is small (Section~\ref{sec:limitations}).
-\end{quote}
-
 \begin{abstract}
-Detectors of AI-generated text are deployed in classrooms, newsrooms, and hiring
-pipelines on the strength of a single number: accuracy on clean text. We argue
-this number measures the wrong thing, and present \stresstest, an evaluation
-framework that measures detector \emph{reliability}: behaviour under realistic
-transformations, at deployment operating points, symmetrically for both classes.
-We formalize transformations as label-preserving metamorphic relations, freeze
-each detector's threshold once at 1\% FPR on clean human text, and evaluate
-seven detector families across fourteen conditions (clean plus thirteen
-transformations), including composed
-``laundering'' pipelines, and---critically---transformations applied to
-\emph{human} text, including more than 2{,}200 essays by non-native English
-writers across ten learner regions and four proficiency bands. Our preliminary
-findings: (1) headline
-accuracy and reliability rank detectors in nearly opposite orders---the
-strongest clean-text detector (99.5\% TPR) retains 68.0\% under a depth-2
-paraphrase--translate pipeline while a supervised fine-tune that trails it on
-clean text retains 90.7\%, and a simple case perturbation drives the GPT-2
-perplexity detector from 95.7\% to 0.0\% TPR; (2) prior benchmarks argue that
-fixed low-FPR operating points are essential \citep{ayoobi2025shield} but
-transform only machine text; applying transformations symmetrically shows why
-this matters, as false-positive rates on \emph{human} writing reach double
-digits at frozen thresholds under ordinary grammar correction, with related
-shifts under gold annotator and professional editing rather than
-model-generated editing alone; and (3) the burden does not fall where a
-non-native-bias account predicts---in two independently collected corpora,
-\emph{native} writers of topic-controlled prompt essays are the most-flagged
-group for four of the seven detectors (for the GPT-2 perplexity detector,
-15.2\% and 23.1\% under grammar correction, against 2.0--11.6\% across
-proficiency bands and ten learner regions). This is consistent with, but does
-not by itself establish, a register/predictability account. We also report a
-methodological caution: an earlier in-sample calibration of the same pipeline
-reversed this subgroup ordering and reordered the leaderboard, so we release
-the implementation, data recipes, generated summaries, and an explicit
-validation roadmap.
+AI-text detectors are tested on untouched human writing, but students often have
+their writing proofread or run it through a grammar checker. We ask whether that
+gets honest writers accused. We take essays that learners of English wrote before
+ChatGPT and score each one before and after editing with
+\val{summary.n_detectors} open detectors, with every threshold set to flag 1\% of
+unedited essays by other writers. After professional editing,
+\val{summary.pro.n_up} of the \val{summary.n_detectors} detectors flag
+significantly more of the same essays, up to \val{summary.pro.max_after}. A
+grammar-correction tool raises the rate for \val{summary.gram.n_up} detectors on the
+same essays, and corrections by annotators who only fix errors raise it for
+\val{summary.ann.n_up} on a second corpus. The most accurate detector we test
+separates unedited human essays from AI essays almost perfectly, yet flags
+\val{detectors.desklib.own.ann.after} of annotator-corrected essays. Native
+writers are affected too, and whether natives or learners are flagged more depends
+on the corpus. Setting the threshold on grammar-corrected essays brings the rate
+down to between \val{summary.remedy.min} and \val{summary.remedy.max}, but
+\val{summary.remedy.n_fewer} detectors then catch fewer AI essays. We
+recommend that detectors be calibrated on edited human writing and that evaluations
+report false accusations on it.
 \end{abstract}
 
 \section{Introduction}
 
-% Para 1: stakes — detectors are load-bearing infrastructure
-Text-provenance detectors now gate consequential decisions: academic-integrity
-referrals, content moderation, hiring screens. Commercial and open-source
-detectors often advertise accuracies above 99\%, and benchmark summaries
-commonly emphasize performance on clean machine text
-\citep{dugan2024raid,li2024mage,wang2024m4gt}.
+A student writes an essay, asks a tutor to proofread it or runs it through a
+grammar checker, and hands it in. Every idea in it is the student's own. If the
+teacher's AI-text detector flags the essay, the accusation is false, and the
+student has little to disprove it with.
 
-% Para 2: the gap — what existing evaluations measure vs what deployment needs
-Deployment looks different. Text reaching a detector has typically passed
-through tools---paraphrasers, translators, grammar checkers---or through a
-human editor. Human-written inputs are equally consequential: an error is a
-false accusation with real social
-cost \citep{liang2023gpt}. Existing benchmarks address fragments of this
-picture: RAID \citep{dugan2024raid} applies eleven adversarial attacks, but
-one at a time and only to machine text; DetectRL \citep{wu2024detectrl}
-perturbs human text but evaluates with threshold-free AUROC, concluding that
-attacks on human text are ``minimal'' in impact or even helpful. We show this
-conclusion can depend on the metric: AUROC cannot localize false-accusation
-drift at a selected operating point, and our preliminary fixed-threshold
-analysis reveals movement hidden by the ranking summary.
+Detectors are mostly evaluated on two clean piles of text: writing that no one
+has touched since a person wrote it, and writing that came straight out of a
+language model. Much student writing is neither. It is written by a person and
+then edited, by someone else or by software. Learners of English have the most
+reason to seek that help, so any penalty for being edited is likely to reach
+them first.
 
-The case against AUROC-only reporting has already been made forcefully by
-SHIELD \citep{ayoobi2025shield}, which argues that modest false-positive rates
-are disqualifying in deployment, that detectors must be evaluated at
-predetermined thresholds, and that threshold \emph{stability} across scenarios
-is a first-class property; SHIELD combines a low-FPR-weighted AUROC with a
-stability term into a single non-compensatory score, and introduces a
-hardness-controllable ``humanification'' procedure. We adopt that position
-rather than restate it. Our departure is one of \emph{direction}: SHIELD's
-humanification transforms machine text to resemble human writing, and its
-fairness criterion concerns fair comparison \emph{between detectors}. We
-transform human text as well, and ask a complementary question that SHIELD's
-motivation raises but its measurements do not reach---SHIELD justifies the
-low-FPR requirement by observing that misclassifying legitimately authored
-student work is procedurally inequitable, yet we are not aware of a benchmark
-that measures that harm on real learner writing. That is the gap this paper
-addresses.
+Earlier work leaves this case open. Studies of bias compare unedited essays by
+native and non-native writers, and they disagree
+\citep{liang2023gpt,stowe2025bias,alali2026czech}. Studies of ``polished'' text
+use a language model as the editor \citep{saha2025almost}, so whether the
+result still counts as human writing is debatable. The closest study compares
+research manuscripts before and after professional editing
+\citep{park2026style}. It finds that some detectors flag more after editing and
+some fewer, but it uses one fixed cutoff of 0.5 for every detector and does not
+examine learner essays, grammar software, or native writers.
 
-% Para 3: what we do
-\stresstest{} evaluates \emph{reliability}, defined by four commitments:
-(i)~\textbf{metamorphic evaluation}: every transformation is a
-label-preserving metamorphic relation, so detector reliability is the
-violation rate of these relations, and transformations compose into realistic
-pipelines; (ii)~\textbf{threshold transfer}: following the fixed-operating-point
-argument of \citet{ayoobi2025shield}, thresholds are calibrated once at 1\% FPR
-on held-out clean human text and never re-tuned per condition---we differ in
-using a deployment-style low-FPR operating point rather than
-Youden's-$J$-optimal thresholds, and in transferring a single frozen threshold
-across conditions rather than measuring the dispersion of re-optimized ones;
-(iii)~\textbf{symmetry}: every transformation is applied to human text too,
-and false-accusation rates are first-class metrics, stratified by writer
-proficiency (CEFR bands) and first-language background (ten countries);
-(iv)~\textbf{quality control}: an ``evasion'' only counts if the transformed
-text preserves meaning (quality-adjusted evasion, \qaes).
+We take essays by learners of English and
+compare each one with its own edited version. The essays were written before
+ChatGPT existed, so we know that people wrote them. We ask four questions:
 
-% Para 4: contributions list
-\noindent We do not claim novelty for fixed-threshold evaluation, low-FPR
-emphasis, threshold stability, or hardness-aware assessment: SHIELD
-\citep{ayoobi2025shield} established these for this task, and we build on them.
-Our contributions are:
 \begin{enumerate}
-  \item \textbf{Symmetric transformation.} A framework in which every
-        transformation is applied to human as well as machine text, so evasion
-        and false accusation are measured under one protocol, across seven
-        detector families and fourteen conditions---including composed
-        heterogeneous pipelines and \emph{gold human editing} (real annotator
-        and professional corrections, not model-generated edits)---with
-        document-clustered bootstrap inference throughout (\S\ref{sec:framework}).
-  \item \textbf{False accusation measured on real learner writing.} A
-        re-examination of the ``attacks on human text are harmless'' claim
-        \citep{wu2024detectrl} at frozen thresholds, stratified by writer
-        proficiency (CEFR bands) and first-language background (ten learner
-        regions)---the demographic axis that SHIELD's deployment-equity
-        motivation invokes but does not measure (\S\ref{sec:fairness}).
-  \item \textbf{A register account of who is flagged.} Evidence that
-        false-accusation patterns vary with writing register: non-native
-        TOEFL-style writers and native writers of formulaic prompt essays can
-        both be flagged at elevated rates. We evaluate a predictability-based
-        account without treating it as causal (\S\ref{sec:register}).
-  \item \textbf{Detector-relative hardness.} Where SHIELD treats hardness as a
-        controllable knob on the transformation, we score difficulty
-        \emph{per example} from text-intrinsic signals plus a leave-one-out
-        detector committee, and find that difficulty so defined is
-        mechanism-relative: a score predictive for likelihood-based detectors
-        anti-predicts for surface-feature classifiers (\S\ref{sec:hardness}).
-  \item \textbf{Quality-conditioned evasion.} Evasion counted only when
-        per-example semantic preservation is measured rather than assumed by
-        construction (\qaes), with the validation status of that cutoff stated
-        explicitly (\S\ref{sec:qaes}, \S\ref{sec:limitations}).
-  \item An auditable, consumer-GPU-scale implementation using open-weight
-        models, deterministic document splits with a held-out calibration
-        partition, data recipes, generated summary artifacts, and CI-tested
-        research logic.
+  \item Does editing raise the share of honest essays that are flagged, when
+        each detector's threshold is set to flag 1\% of unedited essays?
+  \item Does it matter who edits: a professional, an annotator who corrects
+        only errors, or grammar software?
+  \item Does the effect fall on learners, on native writers, or on both?
+  \item Can a better choice of threshold remove the effect, and what does that
+        cost in detecting real AI text?
 \end{enumerate}
+
+The answer to the first question is yes for \val{summary.pro.n_up} of the
+\val{summary.n_detectors} detectors we test. Both human editors and software cause
+the effect, and it reaches native writers as well as learners. Setting the threshold
+on essays that have been through a grammar tool largely removes it, at a cost in
+detection that ranges from nothing to most of a detector's power. We release the
+code, the machine-written essays and all aggregate results.
 
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Benchmarks.} RAID \citep{dugan2024raid} is the largest detection
-benchmark (6.2M generations; 11 attacks applied singly to machine text;
-per-domain thresholds at fixed 5\% FPR). DetectRL \citep{wu2024detectrl}
-attacks human text (89.6k attacked human samples) but reports only AUROC/F1.
-MAGE \citep{li2024mage} and M4GT-Bench \citep{wang2024m4gt} cover
-generator/domain/language shift without a transformation axis.
+\paragraph{Bias against non-native writers.} \citet{liang2023gpt} found that
+seven detectors flagged more than half of 91 TOEFL essays while rarely flagging
+essays by US students, and tied this to the essays' low perplexity. Later results are mixed.
+\citet{stowe2025bias} test 16 detectors on US school essays and find that
+English-language learners are flagged more often, with small effects.
+\citet{alali2026czech} find no systematic bias in Czech and no lower perplexity
+for non-native writers. \citet{basu2025baid} report uneven detector performance across many
+subgroups. All of these compare different people's essays. We compare
+each essay with an edited copy of itself, which holds the writer, the topic and
+the ideas fixed.
 
-\paragraph{Operating-point and hardness-aware evaluation.} SHIELD
-\citep{ayoobi2025shield} is the closest prior work and the foundation for our
-evaluation stance. It argues that AUROC is inadequate for deployment because it
-weights impractical high-FPR regions uniformly and cannot express threshold
-instability; it proposes W-AUROC (an exponentially low-FPR-weighted AUROC),
-SFD (stability as $\exp(-\lambda\sigma_{\mathrm{FPR}})$, the dispersion of
-Youden's-$J$ operating points across scenarios), and their non-compensatory
-product URSS. It also contributes a hardness-controllable humanification
-procedure---random meaning-preserving mutation, AI-flagged word swap, and a
-recursive humanification loop---driven by mutual-information-ranked vocabularies,
-and reports that zero-shot detectors degrade severely under all three. Related
-work from the same group studies synthesized-phrase robustness
-\citep{ayoobi2025esperanto} and signature erosion under iterative paraphrasing
-\citep{shahriar2025erosion}.
+\paragraph{Edited human text.} \citet{saha2025almost} show that detectors flag
+human text after even light polishing by a language model. \citet{park2026style}
+study 135,389 documents, mostly research manuscripts by non-native authors, before and after professional
+editing. At a cutoff of 0.5, the false-positive rate rises for four of
+their 13 detectors, falls for four and barely moves for five. We differ in
+three ways. We set each threshold on separate human essays at a low
+false-positive rate, as a careful institution would. We study learner essays.
+And we compare human editors with grammar software on the same essays.
+\citet{weberwulff2023testing} report a related effect on a small scale: across 14
+tools, accuracy on human texts fell by 20\% when the texts had been written in
+another language and machine-translated into English.
 
-We take SHIELD's premises as given. Three differences define our scope. First,
-\emph{direction of transformation}: SHIELD's humanification moves machine text
-toward human statistics, whereas we apply each transformation to human text as
-well, which is what makes false-accusation drift measurable at all. Second,
-\emph{sense of fairness}: SHIELD's fairness criterion concerns equitable
-comparison between detection methods; ours concerns disparity across writer
-populations, and its deployment-equity motivation---the undeserved penalization
-of legitimately authored student work---is precisely the harm we instrument on
-learner corpora. Third, \emph{locus of hardness}: SHIELD parameterizes hardness
-as the intensity of the applied transformation, while we score it per example
-and find it detector-relative (\S\ref{sec:hardness}). We are accordingly not
-aware of a benchmark that jointly evaluates composed heterogeneous
-transformations, quality-conditioned evasion, per-example hardness, and
-false-accusation drift stratified by writer group at a transferred operating
-point; we state this as a scoped observation rather than a priority claim.
+\paragraph{Thresholds.} Several studies argue that detectors should be judged at a fixed low
+false-positive rate rather than by AUROC
+\citep{dugan2024raid,krishna2023paraphrasing,ayoobi2025shield}. DetectRL also
+perturbs human text, but reports AUROC and F1 \citep{wu2024detectrl}.
+\citet{janga2026short} show that a threshold set on long text fails on short text. We
+show a similar failure when a threshold set on unedited text is applied to
+edited text.
 
-\paragraph{Attacks.} DIPPER \citep{krishna2023paraphrasing} showed paraphrase
-evades detectors (DetectGPT $70.3\%\!\to\!4.6\%$ at 1\% FPR---the operating
-point we adopt); \citet{sadasivan2023can} introduced recursive paraphrasing
-and a TV-distance impossibility bound.\footnote{Their subtitle, ``Stress
-Testing AI Text Detectors Under Various Attacks,'' predates our framework
-name; the overlap is coincidental and the scopes differ---they stress-test
-with attacks on machine text, we evaluate reliability symmetrically across
-both classes. Our acronym expands to Semantic-preserving Transformations for
-Robust Evaluation of Synthetic-text Screening.} Both measure attack-side quality as
-aggregate tradeoffs; neither conditions per-example success on
-embedding-filtered semantic preservation, and neither examines benign transformations of human
-text.
+\section{Data}
+\label{sec:data}
 
-\paragraph{Fairness.} \citet{liang2023gpt} found commercial detectors flag
-61.2\% of non-native TOEFL essays on \emph{clean} text and that vocabulary
-enhancement halves this. The interaction of this bias with text
-transformations---the deployment-relevant question, since learner text is
-disproportionately likely to pass through grammar tools---was previously
-unmeasured.
+\paragraph{Learner essays.} ICNALE \citep{ishikawa2023icnale} collects essays
+of about 200 to 300 words by college students in ten Asian countries and
+regions, on two fixed prompts (part-time jobs and banning smoking in
+restaurants). Writers could use a spell-checker, so ``unedited'' here means not
+edited by anyone else. Its Edited Essays module \citep{ishikawa2018edited} contains
+\val{counts.icnale_learner.test.texts} of these essays by
+\val{counts.icnale_learner.test.writers} learners, each with a version revised
+by a professional editor. The editors had to make the essay fully
+intelligible and were not allowed to change its content. The module was built between
+2015 and 2018, before chatbots could have written or edited these
+essays.\footnote{Version 3.0 (2023) added eight more writers.} W\&I \citep{bryant2019bea} contains essays that
+learners of all levels submitted to an online writing tool, with corrections by trained
+annotators. We apply each annotator's corrections to produce the corrected
+essay.
 
-\section{The \stresstest{} Framework}
-\label{sec:framework}
+\paragraph{Native essays.} ICNALE includes \val{counts.icnale_native.test.texts}
+essays by \val{counts.icnale_native.test.writers} native speakers on the same
+two prompts: \val{detectors.perplexity.native_types.clean.student.writers} college
+students, \val{detectors.perplexity.native_types.clean.teacher.writers} teachers
+and \val{detectors.perplexity.native_types.clean.other.writers} other adults. LOCNESS \citep{granger1998locness} adds
+\val{counts.locness.test.texts} essays by native-speaking students. From
+\citet{liang2023gpt} we use \val{counts.toefl.test.texts} TOEFL essays and
+\val{counts.student_essay.test.texts} essays by US students.
 
-\subsection{Transformations as metamorphic relations}
-A transformation $t$ is admissible iff it preserves the gold provenance label:
-$y(t(x)) = y(x)$. This is the invariant that licenses (a) composition---chains
-$t_k \circ \cdots \circ t_1$ remain admissible---and (b) symmetric evaluation
-on human text. We evaluate 14 conditions (clean plus 13 transformed conditions)
-in 6 families: character/token
-perturbations (homoglyph, zero-width, casing, typos, whitespace, contraction
-expansion), paraphrase (T5), round-trip translation (EN$\to$FR$\to$EN),
-model-based grammar correction \citep{raheja2023coedit}, \emph{gold human
-editing} (real annotator corrections from W\&I+LOCNESS \citep{bryant2019bea}
-and professional edits from ICNALE-EE \citep{ishikawa2023icnale}), and named
-composed pipelines (e.g., \texttt{launder\_lite} = paraphrase
-$\circ$ translation; \texttt{esl\_student} = translation $\circ$ grammar
-correction).
+\paragraph{Four ways to edit an essay.} \emph{Professional}: the ICNALE editors'
+version. \emph{Annotator}: W\&I corrections, which fix errors and leave the rest
+alone. \emph{Grammar tool}: CoEdIT-large \citep{raheja2023coedit}, an open
+770M-parameter model, asked to ``fix grammatical errors in this sentence'' for
+each sentence. We use it because its instruction and output are fully
+inspectable, unlike commercial checkers. \emph{LLM polish}: the GPT-4 rewrites
+of the TOEFL essays released by \citet{liang2023gpt}, as a reference point for
+heavy rewriting. The median share of words changed is
+\val{words_changed.icnale_learner|pro_edit} for professional edits,
+\val{words_changed.wi_learner|annotator_edit} for annotators,
+\val{words_changed.icnale_learner|grammar_correct} (ICNALE) and
+\val{words_changed.wi_learner|grammar_correct} (W\&I) for the grammar tool, and
+\val{words_changed.toefl|gpt4_polish} for GPT-4.
 
-\subsection{Threshold-transfer protocol}
-For detector $d$ with score function $s_d$ (higher = more machine-like), the
-threshold $\tau_d$ is the $(1-\alpha)$-quantile of a clean human calibration
-pool with $\alpha = 0.01$, then frozen: every transformed condition, both
-classes, is evaluated at $\tau_d$. The calibration pool is a held-out \texttt{calib} split that shares no document
-with any evaluation record. Thresholds are fitted either on the whole pool
-(pooled) or separately for each domain (per-domain); a domain with fewer than
-20 calibration documents uses the pooled threshold. An earlier version of this
-analysis calibrated on the evaluation pool itself; \S\ref{sec:calibration}
-reports how that changed the results.
-Trainable detectors use clean training records only and are split by source
-document. The fairness corpora are held out from detector fitting, and the essays used to
-evaluate them are disjoint from those used for calibration.
+\paragraph{Machine essays.} To measure detection on the same task, we generated
+\val{counts.icnale_machine.test.texts} essays on the two ICNALE prompts with four
+open models: Qwen3.5 4B, Qwen2.5 7B, Llama 3.1 8B and Mistral 7B. A quarter of the requests each used a plain
+prompt or asked for a classroom style, a personal example, or simple words.
 
-\subsection{Metrics}
-Let $A(d,t)$ denote detector $d$'s TPR at threshold $\tau_d$ under condition
-$t$, with $t{=}0$ denoting clean text. We report Robustness Score (RS),
-Transformation Stability (TS), Worst-Case Performance (WCP), False-Accusation
-Rate (FAR), Quality-Adjusted Evasion (\qaes), and Hardness Collapse Index (HCI):
-\begin{align*}
-\mathrm{RS}(d)   &= \frac{1}{|T|}\sum_{t \in T}\frac{A(d,t)}{A(d,0)}, \\
-\mathrm{TS}(d)   &= 1-\mathrm{CV}_{t \in T}[A(d,t)], \\
-\mathrm{WCP}(d)  &= \min_{t \in \text{pipelines}} A(d,t), \\
-\mathrm{FAR}(d,t)&= \Pr\!\left[s_d(t(x))>\tau_d \mid y(x)=\mathrm{human}\right], \\
-\qaes(d,t)       &= \Pr\!\left[\mathrm{evade} \mid
-  \mathrm{sim}(x,t(x))\geq0.85\right], \\
-\mathrm{HCI}(d)  &= \frac{A_{Q_1}-A_{Q_5}}{A_{Q_1}}.
-\end{align*}
-WCP is restricted to quality-valid named pipelines. QAES uses embedding
-similarity \citep{reimers2019sentencebert}; its cutoff remains pending human
-validation (\S\ref{sec:limitations}). HCI uses quintiles of a five-signal
-hardness score fit with a leave-one-out detector committee
-(\S\ref{sec:hardness}). All intervals are 95\% document-clustered bootstrap
-CIs; detector comparisons use paired sign-flip permutation tests with Holm
-correction.
+\paragraph{Preparing the text.} The corpora differ in line breaks, quotation
+marks and other characters that editing tools rewrite. We normalize these in
+every version of every essay, so that a detector cannot react to formatting
+alone. We drop texts under 50 words and exact duplicates.
 
-\section{Experimental Setup}
-\label{sec:setup}
+\paragraph{Splits.} We split by writer, not by essay. Learners whose essays were professionally edited
+are always in the test set. Up to 80 other ICNALE learners per region
+(\val{counts.icnale_learner.calib.texts} essays) and half of the W\&I writers
+(\val{counts.wi_learner.calib.texts} essays) are used only to set thresholds.
+The supervised detectors we train use question-answer pairs from HC3
+\citep{guo2023hc3} and no essays.
 
-\paragraph{Data.} Paired human/ChatGPT answers from HC3 \citep{guo2023hc3}
-(1,361 pairs after length filtering, 5 domains) supply the machine-detection
-core. Fairness corpora (all human, all held out from training):
-\citet{liang2023gpt}'s public release (91 non-native TOEFL essays, 158 native
-essays), W\&I+LOCNESS \citep{bryant2019bea} (CEFR bands A/B/C + native, with
-gold corrections), and ICNALE \citep{ishikawa2023icnale} Written Essays
-(10 countries + 400 native reference, topic-controlled) and Edited Essays
-(655 original/professionally-edited pairs). Total: 5,294 records, 3,932
-documents. Splits are document-level and hash-deterministic.
+\section{Method}
+\label{sec:method}
 
-\paragraph{Detectors.} Seven families: TF-IDF + logistic regression;
-stylometric features + GBM (GPTZero-style); GPT-2 perplexity; Fast-DetectGPT
-(analytic) \citep{bao2024fastdetectgpt}; Binoculars \citep{hans2024binoculars}
-(\emph{lite}: GPT-2/DistilGPT-2 observer--performer pair; deviation from the
-original Falcon-7B pair is a stated limitation); the OpenAI RoBERTa GPT-2
-detector \citep{solaiman2019release}; and our own DeBERTa-v3-base
-\citep{he2023debertav3} fine-tuned on the HC3 train split (3 epochs, bf16,
-single seed, single RTX 4050).
+\paragraph{Detectors.} We test \val{summary.n_detectors} detectors of three
+kinds. \emph{Likelihood-based}: GPT-2 perplexity; Fast-DetectGPT
+\citep{bao2024fastdetectgpt} with GPT-2 Large; and Binoculars
+\citep{hans2024binoculars} with two small model pairs, GPT-2 with DistilGPT-2 and
+Qwen2.5-0.5B with its instruction-tuned version, in place of the original
+Falcon-7B pair. \emph{Trained by others}: OpenAI's
+RoBERTa detector for GPT-2 output \citep{solaiman2019release}, and Desklib
+v1.01 \citep{desklib2025}, a recent open detector that is one of four audited by
+\citet{basu2025baid}. \emph{Trained by us on HC3}:
+DeBERTa-v3-base \citep{he2023debertav3}, a TF-IDF classifier, and a classifier
+on seven style features. We train DeBERTa with three seeds, use the
+first in all tests, and report the spread. DeBERTa is trained on the first 256
+tokens of each answer and reads the first 512 tokens of each essay.
+
+\paragraph{Threshold.} A detector flags an essay when its score exceeds a
+threshold. We set that threshold at the 99th percentile of scores on unedited
+calibration essays, so that it flags about 1\% of honest, unedited writing. The
+calibration essays come from other writers in the same corpus. (LOCNESS is too small to
+calibrate on, so it uses the W\&I threshold, and the essays from
+\citet{liang2023gpt} use a threshold set on
+\val{counts.hc3_human.calib.texts} human answers from HC3.) The threshold is
+then frozen. The \emph{false-accusation rate} (FAR) is the share of
+human-written test essays above it.
+
+\paragraph{Statistics.} Each comparison is paired: the same essays before and
+after editing. Writers contribute more than one essay, so all inference treats
+the writer as the unit. Confidence intervals are 95\% bootstrap intervals that
+resample test writers and, in the same draw, resample calibration writers and
+recompute the threshold. Without the second step the intervals ignore that the
+99th percentile is itself an estimate. We test each change with a sign-flip permutation test over
+writers and apply Holm's correction over the \val{n_tests} tests of the main
+analysis (every detector, two corpora, two kinds of editing each).
 
 \section{Results}
 \label{sec:results}
 
-\subsection{Reliability inverts the leaderboard}
-\label{sec:inversion}
-
-Table~\ref{tab:leaderboard} shows the reliability cards under per-domain
-calibration, with every threshold fitted on the held-out \texttt{calib} split
-(realized clean FPR 1.0--1.5\%, so rows are directly comparable). Ranked by
-clean TPR, Binoculars-lite leads (99.5\%); ranked by worst-case pipeline
-performance the ranking inverts: the supervised DeBERTa fine-tune retains
-90.7\% under the worst pipeline while Fast-DetectGPT---third on clean
-text---retains 52.6\%, and RoBERTa 46.4\%. TF-IDF and the stylometric baseline
-have the highest robustness scores (0.96/0.92): the transformations that defeat
-likelihood-based detectors barely move them---at the price of lower clean
-detection.
+\subsection{Editing raises false accusations}
 
 \begin{table}[t]
 \centering
-\small
-\begin{tabular}{lccccc}
-\toprule
-Detector & Clean TPR & RS & WCP & FAR gram.\ & FAR edit \\
-\midrule
-Binoculars-lite       & \textbf{99.5\%} & 0.77 & 68.0\% & 4.4\% & 6.2\% \\
-Perplexity (GPT-2)    & 98.6\% & 0.70 & 75.3\% & \textbf{6.7\%} & 6.8\% \\
-Fast-DetectGPT        & 98.1\% & 0.76 & 52.6\% & 3.6\% & 4.6\% \\
-DeBERTa-v3 (ours, ft) & 97.6\% & 0.88 & \textbf{90.7\%} & 5.4\% & \textbf{9.4\%} \\
-RoBERTa (OpenAI)      & 85.2\% & 0.53 & 46.4\% & 5.7\% & 5.8\% \\
-TF-IDF + LR           & 84.7\% & \textbf{0.96} & 69.1\% & 2.4\% & 0.7\% \\
-Stylometric GBM       & 69.4\% & 0.92 & 61.9\% & 0.8\% & 0.8\% \\
-\bottomrule
-\end{tabular}
-\caption{Reliability cards, per-domain calibration at target 1\% FPR with
-thresholds fitted on the held-out \texttt{calib} split (realized clean FPR
-1.0--1.5\%). WCP = minimum TPR over named realistic pipelines
-(\texttt{launder\_lite} for every detector except the stylometric baseline,
-where \texttt{esl\_student} is worst). FAR columns: false-positive rate on
-grammar-corrected and gold-human-edited human text at the frozen thresholds.}
-\label{tab:leaderboard}
+\caption{False-accusation rate (\%) before$\to$after editing the same essays, with
+the 95\% interval of the change in points. Thresholds flag 1\% of unedited
+calibration essays. Bold: the change is significant after Holm's correction over
+\val{n_tests} tests ($p<0.05$).}
+\label{tab:editing}
+\resizebox{\textwidth}{!}{\input{generated/tab_editing}}
 \end{table}
-
-\paragraph{Mechanism asymmetry.} Character-level noise that any normalizer
-would remove is catastrophic for likelihood-based and subword-classifier
-detectors: at the pooled operating point, swapping the case of $\sim$2\% of
-characters drives GPT-2 perplexity from 95.7\% to \emph{0.0\%} TPR, and
-zero-width spaces and homoglyphs reduce it to 0.0\% and 1.2\%. RoBERTa falls to
-0.0\% on all three; DeBERTa likewise falls to 0.0\% under case noise and
-zero-width insertion. TF-IDF is unmoved by those perturbations (54.5\% clean
-versus 56.6--58.4\% perturbed). Conversely, semantic transforms invert the
-pattern: the DeBERTa fine-tune retains 81.5\% under paraphrase where perplexity
-retains 48.6\% and TF-IDF only 22.5\%---though in-domain training caution
-applies (\S\ref{sec:limitations}). \emph{The vulnerabilities are strongly
-mechanism-dependent, and no detector family is robust to both perturbation
-classes.} The repository includes normalization utilities, but a full
-detector-level normalization ablation has not yet been reported.
-
-\subsection{Threshold-free metrics can hide false-accusation movement}
-\label{sec:fairness}
-
-DetectRL \citep{wu2024detectrl} reports that perturbing human text
-\emph{helps} detection (+10.2 AUROC on average) and concludes such attacks are
-benign. At a frozen threshold, however, ranking metrics cannot express movement
-in false-accusation rates. Table~\ref{tab:cefr} shows that grammar correction
-and gold human editing change FAR substantially and unevenly across detectors
-and writing groups, using one pooled threshold per detector fitted on the
-held-out \texttt{calib} split.
-
-\begin{table}[t]
-\centering
-\small
-\begin{tabular}{llcccc}
-\toprule
-Detector & Condition & CEFR A & CEFR B & CEFR C & Native \\
-\midrule
-Perplexity & clean             & 0.9\% & 1.0\% & 0.8\% & 7.0\% \\
-Perplexity & grammar-corr.     & 2.7\% & 5.8\% & 3.4\% & \textbf{15.2\%} \\
-Perplexity & \emph{human edit} & 2.5\% & 0.0\% & 1.1\% & 0.0\% \\
-RoBERTa    & clean             & 0.4\% & 0.7\% & 0.8\% & 3.8\% \\
-RoBERTa    & grammar-corr.     & 8.1\% & 5.8\% & 3.4\% & \textbf{12.1\%} \\
-DeBERTa (ours) & clean         & 0.3\% & 1.0\% & 1.0\% & 5.7\% \\
-DeBERTa (ours) & grammar-corr. & 1.1\% & 4.9\% & 4.5\% & \textbf{11.1\%} \\
-Fast-DetectGPT & grammar-corr. & 1.1\% & 2.9\% & 7.9\% & \textbf{11.1\%} \\
-TF-IDF     & grammar-corr.     & 0.0\% & 1.7\% & 0.0\% & 2.0\% \\
-Binoculars-lite & \emph{human edit} & \textbf{7.5\%} & 3.1\% & 4.5\% & 0.0\% \\
-\bottomrule
-\end{tabular}
-\caption{False-accusation rate by CEFR proficiency band (W\&I+LOCNESS), at
-thresholds fitted on the held-out \texttt{calib} split. Clean rows contain
-$n=781/1653/501/157$ records for A/B/C/native; grammar-corrected rows
-$n=185/652/89/99$; human-edit rows $n=80/96/89/34$. ``Human edit'' applies each
-essay's gold annotator corrections---no model involved. Values are
-synchronized with \texttt{results/FAIRNESS.md}.}
-\label{tab:cefr}
-\end{table}
-
-Three aspects of Table~\ref{tab:cefr} matter. First, the burden does not fall
-where a ``bias against non-native writers'' account predicts: the
-\emph{native} comparison group carries the largest grammar-corrected FAR for six of the seven
-detectors, all but the stylometric GBM. The rates are 15.2\% for perplexity,
-12.1\% for RoBERTa, and 11.1\% for both DeBERTa and Fast-DetectGPT, against
-1.1--8.1\% across CEFR bands A--C for the same four detectors. Second, the effect is not an artifact of
-model-generated editing: gold annotator corrections also move FAR, most
-visibly for Binoculars-lite (7.5\% at band A). Third, the shape is
-detector-specific, and the surface classifiers barely move at all (TF-IDF
-peaks at 2.0\%), which is consistent with the mechanism asymmetry of
-\S\ref{sec:inversion}. We stress that these are observational slices with
-uneven cell sizes; register, prompt, proficiency, and corpus are entangled, and
-the transformed rows cover a subset of the evaluation pool.
-
-\subsection{Register and predictability complicate native-status comparisons}
-\label{sec:register}
-
-A similar ordering appears for most detectors in a second, independently
-collected corpus. On
-ICNALE's topic-controlled opinion essays, native-speaker reference essays (ENS)
-are flagged \emph{most} in both conditions by four of the seven detectors. From
-clean to grammar-corrected text, their FAR rises from 8.9\% to 23.1\% for
-perplexity (learner regions after correction: 2.0--11.6\%), from 5.7\% to
-16.9\% for Fast-DetectGPT (0.0--6.9\%), from 4.9\% to 18.5\% for RoBERTa
-(1.1--17.0\%), and from 0.8\% to 7.7\% for Binoculars-lite (0.0--0.9\%). The
-other three detectors do not follow this pattern: DeBERTa flags Singapore
-essays slightly more often than native essays (18.4\% against 16.9\%), and for
-TF-IDF and the stylometric GBM at least one learner region exceeds the native
-rate. The native grammar-corrected cell holds only 65 essays, so these rates
-are uncertain. That two corpora collected by different teams, with
-different prompts and populations, place the native group at the top for the same four detectors is the strongest
-evidence in this paper that writer background alone does not explain the false
-accusations. Figure~\ref{fig:register} suggests one possible explanation:
-by median GPT-2 negative log-likelihood, ICNALE's \emph{native} prompt essays
-(2.81) sit closer to ChatGPT text (2.18) than any learner group does---closer
-even than the non-native TOEFL essays (3.11)---while open-register human
-writing is furthest (3.59). This pattern is consistent with
-\citet{liang2023gpt}'s perplexity-mediation evidence and motivates a register
-account: both limited-vocabulary learner writing and fluent native prose written
-to a short, formulaic prompt can be statistically predictable. The present
-analysis is descriptive, however; it does not isolate register from corpus,
-prompt, or other population differences.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.96\linewidth]{figures/perplexity_by_corpus.pdf}
-\caption{GPT-2 mean token negative log-likelihood by corpus group (boxes:
-IQR; whiskers: 5th--95th percentile). In these descriptive samples, native
-writers of topic-controlled prompt essays have lower median NLL than
-non-native TOEFL writers. Corpus and register are confounded, so this figure
-does not establish a causal mediation effect.}
-\label{fig:register}
+\includegraphics[width=\textwidth]{figures/editing_effect.pdf}
+\caption{Share of honest essays flagged before and after editing. The dashed line
+is the 1\% rate that each threshold was set to give. Grey bars are 95\% intervals
+for the rate after editing.}
+\label{fig:editing}
 \end{figure}
-\FloatBarrier
 
-\subsection{Quality-adjusted evasion and composition}
-\label{sec:qaes}
+Table~\ref{tab:editing} and Figure~\ref{fig:editing} show the main result. On
+unedited essays the thresholds behave as intended: no detector flags more than
+\val{summary.pro.max_before} of the ICNALE test essays or
+\val{summary.ann.max_before} of the W\&I ones. After professional editing,
+\val{summary.pro.n_up} of \val{summary.n_detectors} detectors flag significantly
+more, up to \val{summary.pro.max_after}. The grammar tool raises the rate for
+\val{summary.gram.n_up} detectors on the same essays, up to
+\val{summary.gram.max_after}. On W\&I, annotators' corrections raise it for
+\val{summary.ann.n_up} detectors, up to \val{summary.ann.max_after}, and the
+grammar tool for \val{summary.wigram.n_up}, up to \val{summary.wigram.max_after}.
+No detector flags significantly fewer essays after any of the four edits.
 
-Among word- and sentence-level edits, the composed \texttt{launder\_lite}
-pipeline gives the lowest TPR for five of the seven detectors; for TF-IDF and
-the stylometric GBM, T5 paraphrasing alone is worse. Character-level noise can
-be more damaging still (\S\ref{sec:inversion}). Composition also destroys
-meaning: only
-81\% of depth-2 \texttt{launder\_lite} outputs retain embedding similarity
-$\geq 0.85$ to the original, against 95\% for single-step paraphrase, and
-\qaes{} discounts evasion accordingly (e.g., perplexity under
-\texttt{launder\_lite}: raw evasion 61.9\% vs.\ \qaes{} 59.5\%). The
-correction is modest on our conditions---by design, since our transforms
-target meaning preservation---but the machinery matters for attack papers
-whose raw success rates conflate evading the detector with destroying the
-text. The 0.85 similarity threshold is provisional pending the human
-validation round (600 stratified pairs, 3 annotators, 200-pair overlap for
-Krippendorff's $\alpha$; materials released with the benchmark).
+The change goes almost entirely one way. Counting each detector's decision on each
+essay, professional editing turns \val{summary.pro.newly} correct decisions into
+false accusations and corrects only \val{summary.pro.cleared}.
 
-\subsection{Hardness is detector-relative}
-\label{sec:hardness}
+The TF-IDF and style-feature classifiers do not change significantly. That does not
+make them safer choices, because they catch only
+\val{detectors.tfidf_logreg.detection.tpr.rate} and
+\val{detectors.stylometric_gbm.detection.tpr.rate} of the AI essays.
 
-We score per-example difficulty with five signals (perplexity closeness,
-readability normality, lexical diversity \citep{mccarthy2010mtld}, semantic
-consistency under paraphrase, leave-one-out committee margin), fit on a
-transformed condition and frozen. The resulting HCI is positive for
-likelihood-based detectors (Binoculars: $+0.077$; accuracy falls
-99\%$\to$91\% from the easiest to hardest quintile under paraphrase;
-perplexity $+0.025$) but \emph{negative} for
-surface and supervised classifiers (RoBERTa $-0.029$; TF-IDF $-0.026$;
-DeBERTa $-0.013$): examples our score
-calls hard are where those detectors do \emph{better}. Difficulty, as commonly
-operationalized through likelihood-adjacent signals, is not a property of the
-text alone but of the text--detector pair; benchmarks assuming a universal
-$H(x)$ implicitly favour the detector family their signals resemble.
+\subsection{Professionals, annotators and software}
 
-\subsection{Calibration-pool sensitivity}
-\label{sec:calibration}
+On the same ICNALE essays, professionals change
+\val{words_changed.icnale_learner|pro_edit} of the words and the grammar tool
+\val{words_changed.icnale_learner|grammar_correct}. All
+\val{summary.pro.n_up} detectors that respond to editing also flag more of the
+professionals' versions than of the tool's. The gap is widest for the GPT-2 Binoculars pair
+(\val{detectors.binoculars_lite.pro_vs_tool.after} against
+\val{detectors.binoculars_lite.pro_vs_tool.before}), DeBERTa
+(\val{detectors.deberta_hc3_s0.pro_vs_tool.after} against
+\val{detectors.deberta_hc3_s0.pro_vs_tool.before}) and GPT-2 perplexity
+(\val{detectors.perplexity.pro_vs_tool.after} against
+\val{detectors.perplexity.pro_vs_tool.before}). It is not significant for
+Fast-DetectGPT ($p=\val{detectors.fast_detect_gpt.pro_vs_tool.p}$) or RoBERTa
+($p=\val{detectors.roberta_openai.pro_vs_tool.p}$). These follow-up tests are not
+part of the \val{n_tests} and are not corrected. On W\&I, where annotators and the
+tool change similar amounts, the rates are also similar.
 
-Freezing FPR requires choosing \emph{whose} human text defines the threshold,
-and---as we found the hard way---\emph{which} documents are allowed to define
-it. An earlier version of this analysis fitted thresholds on clean human
-records drawn from the evaluation pool itself. That is in-sample calibration,
-and it distorted results in two ways worth reporting, because both are easy to
-reproduce accidentally.
+For perplexity, the shift in score closely follows the size of the edit: the rank
+correlation is \val{detectors.perplexity.dose.pro.rho} for professional edits, and
+\val{detectors.perplexity.dose.pro.share_moved_toward_machine} of the essays move
+toward the ``machine'' side. This is what the method predicts. Errors are
+improbable under a language model, so removing them makes text more probable. For
+the other six detectors that respond to editing the correlation is weaker, from
+\val{detectors.binoculars_qwen.dose.pro.rho} for the Qwen2.5 Binoculars pair to
+\val{detectors.binoculars_lite.dose.pro.rho} for the GPT-2 pair, though most essays
+still move toward ``machine''.
 
-First, it was \emph{differentially} optimistic. Re-running every detector with
-thresholds fitted on a disjoint \texttt{calib} split lowered clean TPR by
-25--30 percentage points for the surface and supervised detectors (TF-IDF,
-stylometric GBM, RoBERTa, DeBERTa) while leaving the likelihood-based
-detectors unchanged or slightly improved. Because the penalty is concentrated
-in detectors whose score distributions are more domain-idiosyncratic,
-in-sample calibration does not merely inflate the leaderboard---it reorders it.
+Rewriting by GPT-4 behaves differently. It changes
+\val{words_changed.toefl|gpt4_polish} of the words in the
+\val{counts.toefl.test.texts} TOEFL essays. Two detectors then flag far more of them:
+Desklib goes from \val{detectors.desklib.general.polish.before} to
+\val{detectors.desklib.general.polish.after} and DeBERTa from
+\val{detectors.deberta_hc3_s0.general.polish.before} to
+\val{detectors.deberta_hc3_s0.general.polish.after}. RoBERTa and the four
+likelihood-based detectors flag almost none. RoBERTa falls from
+\val{detectors.roberta_openai.general.polish.before} to
+\val{detectors.roberta_openai.general.polish.after}, while the grammar tool raises
+its rate on the same essays to \val{detectors.roberta_openai.general.toeflgram.after}.
+With such a detector, a student who fixes grammar runs a higher risk than one who has
+GPT-4 rewrite the essay.
 
-Second, and more seriously, it suppressed precisely the subgroup effect this
-paper reports. Under in-sample calibration the native comparison group
-recorded 0.0\% FAR, because the threshold had been fitted on a pool containing
-those same essays, pinning their false-positive rate at the target by
-construction; learner bands then appeared to carry the entire burden. With
-calibration held out (\S\ref{sec:fairness}), the ordering reverses. Under a
-single pooled threshold, moving the calibration pool from HC3-only to one
-including learner and essay registers likewise cut TF-IDF's clean TPR from
-79.4\% to 57.3\% and RoBERTa's from 78.6\% to 51.9\% while Binoculars moved by
-$<$1pp. All results in this paper now use a calibration split that shares no
-document with any evaluation record.
+\subsection{Learners and native writers}
+
+\begin{table}[t]
+\centering
+\caption{False-accusation rate (\%) by writer group, before$\to$after the grammar
+tool. ICNALE groups share prompts and the learner threshold; LOCNESS and W\&I
+share the W\&I threshold; the essays from \citet{liang2023gpt} use the HC3
+threshold. ``Other natives'' are teachers and other adults. Compare groups only
+within a corpus.}
+\label{tab:groups}
+\resizebox{\textwidth}{!}{\input{generated/tab_groups}}
+\end{table}
+
+Table~\ref{tab:groups} compares groups within each corpus. These differences are
+descriptive. They are not among the changes we test for significance.
+
+Neither simple story holds. Among the TOEFL and US student essays, most detectors
+flag learners more often, as \citet{liang2023gpt} reported. In ICNALE, where everyone
+wrote on the same prompts, most detectors flag \emph{native} writers more often, even
+before any editing. For the likelihood-based detectors, most of that comes from native
+college students:
+Binoculars (GPT-2 pair) flags
+\val{detectors.binoculars_lite.native_types.clean.student.rate} of their
+unedited essays, against
+\val{detectors.binoculars_lite.groups.natpair.clean.learner.rate} of learners'
+essays. Native teachers are at
+\val{detectors.binoculars_lite.native_types.clean.teacher.rate} and other native
+adults at \val{detectors.binoculars_lite.native_types.clean.other.rate}. In LOCNESS,
+almost no native essay is flagged, but there are only
+\val{counts.locness.test.texts}.
+
+Correction by the grammar tool raises the rates of ICNALE's native writers as well,
+for the same \val{summary.pro.n_up} detectors. RoBERTa goes from
+\val{detectors.roberta_openai.own.natgram.before} to
+\val{detectors.roberta_openai.own.natgram.after}, although the tool changes
+only \val{words_changed.icnale_native|grammar_correct} of their words. In LOCNESS
+the tool adds at most one flagged essay per detector. Being edited can therefore be a risk for both groups. Learners may still carry more of it if they seek
+editing more often.
+
+\subsection{AUROC hides the problem, and a different threshold reduces it}
+
+\begin{table}[t]
+\centering
+\caption{Detection on the ICNALE prompts. AUROC compares AI essays with learner
+essays before and after professional editing. FAR (\%) is on professionally edited
+essays and TPR (\%) is the share of AI essays caught. The usual threshold is set on
+unedited calibration essays, the edit-aware one on the same essays after the
+grammar tool.}
+\label{tab:detection}
+\input{generated/tab_detection}
+\end{table}
+
+Table~\ref{tab:detection} adds the AI essays. Desklib has an AUROC of
+\val{detectors.desklib.detection.auroc.clean} with unedited essays and
+\val{detectors.desklib.detection.auroc.pro_edit} with professionally edited ones.
+By that measure nothing has changed. At the frozen threshold, its FAR has gone from
+\val{detectors.desklib.own.pro.before} to \val{detectors.desklib.own.pro.after}.
+The RoBERTa detector shows the other extreme. Against professionally edited essays
+its AUROC is \val{detectors.roberta_openai.detection.auroc.pro_edit}, so it can
+barely tell them from AI essays at all.
+
+The threshold can take editing into account. We ran the calibration essays through
+the grammar tool and took the 99th percentile again. No professional edits were
+used, so the test is whether correction by software stands in for human
+editing. It mostly does: with this threshold, the FAR on professionally edited
+essays lies between \val{summary.remedy.min} and \val{summary.remedy.max} for every
+detector. It falls from \val{detectors.perplexity.own.pro.after} to
+\val{detectors.perplexity.remedy.icnale_pro_edit.rate} for GPT-2 perplexity and
+from \val{detectors.deberta_hc3_s0.own.pro.after} to
+\val{detectors.deberta_hc3_s0.remedy.icnale_pro_edit.rate} for DeBERTa. The Qwen2.5
+Binoculars pair benefits least, going from
+\val{detectors.binoculars_qwen.own.pro.after} to
+\val{detectors.binoculars_qwen.remedy.icnale_pro_edit.rate}.
+
+The price is paid in detection, and it depends on the detector. Desklib still
+catches \val{detectors.desklib.remedy.tpr.rate} of the AI essays. DeBERTa drops from
+\val{detectors.deberta_hc3_s0.detection.tpr.rate} to
+\val{detectors.deberta_hc3_s0.remedy.tpr.rate}, GPT-2 perplexity from
+\val{detectors.perplexity.detection.tpr.rate} to
+\val{detectors.perplexity.remedy.tpr.rate}, and RoBERTa from
+\val{detectors.roberta_openai.detection.tpr.rate} to
+\val{detectors.roberta_openai.remedy.tpr.rate}.
+
+\subsection{Robustness}
+
+The effect does not depend on the 1\% target. For GPT-2 perplexity, professional
+editing raises the FAR from \val{detectors.perplexity.alpha.pro.0_005.before} to
+\val{detectors.perplexity.alpha.pro.0_005.after} at a 0.5\% target and from
+\val{detectors.perplexity.alpha.pro.0_05.before} to
+\val{detectors.perplexity.alpha.pro.0_05.after} at 5\%
+(Table~\ref{tab:alpha}). A threshold set on general web answers instead of
+essays changes the starting point a great deal. Five detectors still flag many more
+essays after editing, up to
+\val{detectors.deberta_hc3_s0.general.pro.after} for DeBERTa, while the two Binoculars
+pairs flag almost no ICNALE essay, edited or not. The three DeBERTa seeds differ in
+size but not in direction: after professional editing they flag between
+\val{summary.seeds_pro.min} and \val{summary.seeds_pro.max} of essays. The
+rate rises at every proficiency level for all \val{summary.pro.n_up} detectors that
+respond to editing, with no steady trend from low to high (Table~\ref{tab:slices}).
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{For teachers and institutions.} A detector's advertised false-positive
+rate describes writing nobody has edited. For essays that were proofread or
+grammar-checked, the real rate can be several times higher. A flag on such an essay
+is weak evidence, and a student who says ``I only had it proofread'' is describing
+something that does trigger these detectors.
+
+\paragraph{For people who build and test detectors.} Report false accusations on
+edited human text, at a stated threshold, next to the usual numbers. AUROC can miss
+the problem. The test is cheap: run a set of human essays through a
+grammar tool and count the flags again. The same essays can set the threshold. If a
+detector loses most of its power at that threshold, it was relying on signs that
+corrected human writing shares.
+
+\paragraph{For the debate on bias.} Our corpora disagree about whether natives or
+learners are flagged more, which may help explain why published studies disagree.
+Comparing different people's essays mixes the writer's first language with the
+prompt, the length and the kind of writer. In ICNALE, native students are flagged
+far more often than native teachers by several detectors, though both are native
+speakers. Comparing an essay with its own edited version avoids this.
 
 \section{Limitations}
 \label{sec:limitations}
 
-We state these plainly. (1) Machine text derives from HC3 (single generator
-family, QA register); generator diversity (MAGE/RAID sources) is wired but
-not yet run at scale. (2) The DeBERTa fine-tune's paraphrase robustness may
-partly reflect in-domain training; the OOD-generator slice must gate any
-general claim. (3) Binoculars-lite uses a small model pair, not the original
-Falcon-7B pair. (4) Semantic preservation is embedding-scored; the human
-validation round (planned, $\sim$600 stratified pairs, 3 annotators) has not
-yet run, so \qaes{} thresholds are provisional. (5) True-positive rates rest on
-a small machine-text pool ($\sim$209 documents), so detection-rate intervals
-are wide; the in-distribution calibration pool is correspondingly small
-($\sim$22 documents per HC3 domain), and domains below the per-domain minimum
-fall back to the pooled threshold. (6) Transformed conditions cover a subset of
-the evaluation pool because the transformation cache predates the most recent
-corpus expansion; per-condition sample sizes are reported in every table.
-(7) Single seed for the fine-tune; per-country fairness cells are $n \leq 180$
-and the public slice table does not yet include confidence intervals.
-(8) All experiments ran on one consumer GPU; scale is bounded accordingly.
-(9) Licensed corpora, model weights, and per-example score caches are not
-distributed in this repository; only code, data recipes, and generated summary
-artifacts are committed.
+\paragraph{The main effect was not a surprise to us.} We first saw it in an exploratory
+analysis of an earlier version of this data. That version had errors in
+grouping and splitting, which we fixed before this analysis. We then froze the
+design and scored all essays again, but most of the test essays are the same. The
+effect needs a replication on essays we have not seen.
+
+\paragraph{Detectors.} All detectors are open. We did not test commercial
+products, and our results do not show how they behave. The likelihood-based detectors use
+small models, and the DeBERTa, TF-IDF and style-feature detectors learned from
+short answers rather than essays.
+
+\paragraph{Editing.} We test one grammar tool. Commercial
+checkers may change more or less than CoEdIT does. The professional edits come from a
+single project with its own guidelines.
+
+\paragraph{Writing.} ICNALE has two prompts and learners from Asia only. The
+native groups come from separate sources, and only the ICNALE natives wrote on the same prompts as the learners.
+Detection rates rest on \val{counts.icnale_machine.test.texts} essays by four open models of 4 to 8 billion
+parameters; larger models may be harder to detect. The AI essays are also
+somewhat longer than the learners' essays, which may help some detectors.
+
+\section*{Ethical Considerations}
+
+We use only existing corpora, under their licenses, and publish no essay text.
+ICNALE may not be redistributed, so we release code that rebuilds the study
+from the original files, along with the machine essays and all aggregate
+results. Our findings could help someone evade a detector by editing its input, but
+that is already well known. We think the larger risk is on the other side:
+people being punished for work they did themselves.
 
 \section{Conclusion}
-Reliability, not clean accuracy alone, is the quantity deployment depends on,
-and the two can rank detectors differently. Evaluated symmetrically at a fixed
-threshold, benign transformations of human writing can produce
-false-accusation movement that threshold-free evaluation cannot localize. The
-present slices associate that movement with writing register and predictability,
-but do not support causal claims about writer identity. We release the
-\stresstest{} code, data recipes, generated summary artifacts, and validation
-materials as a transparent foundation for the next confirmatory evaluation.
+
+Honest essays are flagged more often after someone fixes their English. This holds
+for \val{summary.pro.n_up} of \val{summary.n_detectors} open detectors after
+professional editing. Grammar software has the same kind of effect as human editors,
+and in ICNALE native writers are affected as well as learners. A threshold set on
+corrected essays brings the rate close to its target, but most detectors then catch
+fewer AI essays. Until detectors are calibrated
+this way, a flag on an edited essay should not be used as evidence against its writer.
 
 {\small
 \bibliographystyle{plainnat}
 \bibliography{references}
 }
+
+\appendix
+\clearpage
+\section{Additional Results}
+\label{sec:appendix}
+
+\begin{table}[h]
+\centering
+\caption{False-accusation rate (\%) before$\to$after professional editing (ICNALE)
+at other target rates, and with a threshold set on general web answers (HC3).}
+\label{tab:alpha}
+\resizebox{\textwidth}{!}{\input{generated/tab_alpha}}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Left: false-accusation rate (\%) before$\to$after professional editing
+(ICNALE) by the writer's CEFR level. Right: share (\%) of AI essays caught, by the model that
+wrote them (48 essays each).}
+\label{tab:slices}
+\resizebox{\textwidth}{!}{\input{generated/tab_slices}}
+\end{table}
+
+Table~\ref{tab:slices} also shows that detection depends heavily on the generator.
+Most detectors that catch nearly all Llama and Mistral essays miss almost all essays
+by Qwen3.5, the newest of the four models.
 
 \end{document}

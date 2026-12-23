@@ -1,0 +1,17 @@
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{2}{c}{AUROC} & \multicolumn{2}{c}{Usual threshold} & \multicolumn{2}{c}{Edit-aware threshold} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Detector & Unedited & Edited & FAR & TPR & FAR & TPR \\
+\midrule
+TF-IDF + LR & 0.826 & 0.809 & 1.5 & 16.1 & 1.7 & 19.3 \\
+Stylometric GBM & 0.477 & 0.429 & 0.5 & 0.0 & 1.1 & 0.0 \\
+GPT-2 perplexity & 0.902 & 0.751 & 10.1 & 59.4 & 1.2 & 37.0 \\
+Fast-DetectGPT & 0.882 & 0.826 & 5.0 & 75.0 & 1.1 & 69.3 \\
+Binoculars (GPT-2 pair) & 0.916 & 0.785 & 11.7 & 70.8 & 2.0 & 55.2 \\
+Binoculars (Qwen2.5 pair) & 0.872 & 0.783 & 3.7 & 44.8 & 2.4 & 39.1 \\
+RoBERTa (OpenAI) & 0.772 & 0.513 & 6.6 & 13.5 & 1.1 & 2.1 \\
+DeBERTa (HC3) & 0.989 & 0.920 & 7.2 & 74.5 & 1.2 & 57.8 \\
+Desklib v1.01 & 1.000 & 1.000 & 3.5 & 100.0 & 1.4 & 100.0 \\
+\bottomrule
+\end{tabular}
