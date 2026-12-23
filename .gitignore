@@ -34,6 +34,11 @@ docs/Related Papers/
 # Local LaTeX build products (GitHub Actions publishes the reviewed PDF artifact).
 paper/Stress_Test.pdf
 paper/main.pdf
+paper/aied2027.pdf
+paper/bea2027*.pdf
+# ACL's own style files: fetch them from acl-org/acl-style-files
+paper/acl.sty
+paper/acl_natbib.bst
 paper/*.aux
 paper/*.bbl
 paper/*.blg

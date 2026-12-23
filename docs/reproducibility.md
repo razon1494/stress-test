@@ -1,124 +1,72 @@
 # Reproducibility guide
 
-This document separates the lightweight software check from the full research
-pipeline. The latter requires model downloads, GPU time, and access to corpora
-that cannot be redistributed here.
+This covers the current study, on editing and false accusations. The earlier
+transformation benchmark used stages 01 to 12. Its results were withdrawn, for
+the reasons given in
+[`results/v0_superseded/README.md`](../results/v0_superseded/README.md).
 
-## 1. Verify the research code
+## 1. Check the code
 
-Use Python 3.10 or newer in a clean environment:
+Use Python 3.10 or newer:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
 
-The test suite covers document-level splits, reliability metrics, clustered
-statistics, detector interfaces, transformation determinism, normalization,
-hardness scoring, and fairness-corpus parsers.
+The tests need no model downloads and no corpora. They cover the errors that
+invalidated the earlier results: writers or texts on both sides of a split,
+edited essays loaded as separate documents, and corrections applied at the
+wrong place.
 
-## 2. Install the full experiment environment
+## 2. Install the full environment
 
 ```bash
 python -m pip install -e ".[models,data,dev]"
 ```
 
-All implemented model-backed components use downloadable open-weight models.
-Model and dataset terms still apply independently of this repository's MIT
-license.
+The study was run on Windows 11 with Python 3.11, PyTorch 2.6 and an RTX 4050
+laptop GPU with 6 GB of memory. All models are open. Their licenses and the
+corpora's terms apply separately from this repository's MIT license.
 
-## 3. Obtain the data
+## 3. Get the data
 
-The loaders expect external corpora below `data/external/`. This directory is
-ignored by Git.
+Put the corpora under `data/external/`, which Git ignores. The exact paths are
+at the top of [`essays.py`](../src/stress_test/data/essays.py).
 
-| Source | Purpose | Redistribution status |
+| Source | Used for | Access |
 |---|---|---|
-| HC3 | Paired human/ChatGPT core benchmark | Loaded through Hugging Face Datasets |
-| Liang et al. detector-bias release | TOEFL and native comparison essays | Download from the authors' public repository |
-| W&I+LOCNESS v2.1 | CEFR-stratified learner/native essays and gold corrections | Download under the dataset's non-commercial terms |
-| ICNALE Written/Edited Essays | Region-stratified essays and professional edits | Registration required; redistribution prohibited |
+| ICNALE Written Essays 2.6 and Edited Essays 3.1 | Learner and native essays, professional edits | Registration required; may not be redistributed |
+| W&I+LOCNESS v2.1 | Learner essays with annotator corrections, native essays | Non-commercial license |
+| Liang et al. detector-bias release | TOEFL and US student essays, GPT-4 rewrites | Authors' public repository |
+| HC3 | Training two-class detectors, general-text threshold | Hugging Face Datasets |
 
-The exact paths expected by each loader are documented in
-[`src/stress_test/data/non_native.py`](../src/stress_test/data/non_native.py).
-Do not commit raw text from these corpora.
+The machine-written essays are in
+[`data/generated/machine_essays.jsonl`](../data/generated/machine_essays.jsonl).
+They contain no corpus text, so they are included. To regenerate them, install
+[Ollama](https://ollama.com) with the four models named in stage 13.
 
-## 4. Build the current dataset configuration
-
-The committed manuscript reports the following configuration:
-
-```bash
-python scripts/01_build_dataset.py \
-  --hc3-per-domain 500 \
-  --min-words 50 \
-  --include-fairness-subset \
-  --wi-locness-per-band 1000 \
-  --icnale-per-region 180 \
-  --include-icnale-ee
-```
-
-This produces `data/processed/clean.jsonl` and a checksum-bearing,
-document-level split manifest. Review the printed record counts before
-continuing; missing external corpora can otherwise yield an incomplete run.
-
-## 5. Generate transformations
-
-Cheap perturbations can be generated on CPU. Model-backed transformations and
-semantic-similarity scoring require the `models` dependencies.
+## 4. Run the study
 
 ```bash
-python scripts/02_apply_transforms.py \
-  --transforms case_noise contraction_expand homoglyph typo whitespace_noise zero_width
-
-python scripts/02_apply_transforms.py \
-  --transforms paraphrase_t5 grammar_correct roundtrip_fr \
-  --pipelines esl_student light_human_edit launder_lite \
-  --limit 150
-
-python scripts/09_build_human_edit.py
+python scripts/13_generate_machine_essays.py      # optional, needs Ollama
+python scripts/14_build_essay_study.py            # corpus, splits, human edits
+python scripts/15_grammar_correct_essays.py       # grammar tool, GPU
+for s in 0 1 2; do
+  python scripts/08_finetune_deberta.py --data data/processed/essay_study \
+    --out models/deberta_essay_study_s$s --seed $s
+done
+python scripts/16_score_essays.py                 # every detector, GPU
+python scripts/17_editing_analysis.py             # results/editing.json, EDITING.md
+python scripts/18_paper_artifacts.py              # paper tables, figure, numbers, README table
+cd paper && latexmk -pdf main.tex
 ```
 
-The `--limit` option selects documents deterministically and keeps human/machine
-pairs together.
+Stage 14 stops if a writer or a text appears on both sides of the split. Stage
+17 stops if any expected score is missing. Stage 15 can be interrupted and
+resumed, and redoes an essay if its original text has changed.
 
-## 6. Run detectors and analyses
-
-```bash
-python scripts/08_finetune_deberta.py --seed 0
-python scripts/03_run_detectors.py
-python scripts/04_make_report.py
-python scripts/05_stats.py
-python scripts/06_fairness_analysis.py
-python scripts/07_hardness.py
-python scripts/10_per_domain_calibration.py
-python scripts/12_make_figures.py
-```
-
-Score caches and fine-tuned weights are intentionally ignored because of their
-size. Keep the run logs, package versions, hardware details, and random seeds
-with any result release.
-
-## 7. Human validation
-
-The semantic-preservation cutoff is provisional. The released annotation
-materials support the planned three-annotator study:
-
-```bash
-python scripts/11_make_annotation_batch.py
-python scripts/11_make_annotation_batch.py --score annotation/annotator_*.csv
-```
-
-Do not describe QAES as human-validated until this study has been completed and
-the agreement and threshold-selection results have been added to the repository.
-
-## Known protocol limitation
-
-The current committed score summaries estimate pooled and per-domain thresholds
-from clean human records in the evaluation pool. They are useful for exploratory
-sensitivity analysis, but they are not independent held-out estimates. The next
-full experimental release should reserve a separate calibration set, freeze each
-threshold there, and evaluate all headline and subgroup metrics only on untouched
-test documents.
+Splits come from hashes of writer IDs, so they do not depend on file order.
+Model scores can differ in the last digits across GPUs and library versions.

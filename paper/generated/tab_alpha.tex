@@ -1,0 +1,17 @@
+\begin{tabular}{lccccc}
+\toprule
+& \multicolumn{4}{c}{Target FPR, same-corpus threshold} & General text \\
+\cmidrule(lr){2-5}
+Detector & 0.5\% & 1\% & 2\% & 5\% & 1\% \\
+\midrule
+TF-IDF + LR & 0.9$\to$1.1 & 1.2$\to$1.5 & 1.8$\to$2.1 & 5.8$\to$5.8 & 5.8$\to$5.8 \\
+Stylometric GBM & 0.3$\to$0.0 & 0.6$\to$0.5 & 1.5$\to$2.0 & 4.0$\to$4.7 & 8.2$\to$9.0 \\
+GPT-2 perplexity & 0.5$\to$3.5 & 0.6$\to$10.1 & 2.0$\to$15.4 & 5.6$\to$34.1 & 0.8$\to$11.6 \\
+Fast-DetectGPT & 0.2$\to$2.0 & 1.1$\to$5.0 & 1.4$\to$10.2 & 4.6$\to$19.2 & 2.4$\to$13.4 \\
+Binoculars (GPT-2 pair) & 0.5$\to$5.6 & 0.9$\to$11.7 & 1.8$\to$19.1 & 4.9$\to$40.4 & 0.0$\to$0.2 \\
+Binoculars (Qwen2.5 pair) & 0.5$\to$2.6 & 1.1$\to$3.7 & 1.5$\to$7.6 & 5.2$\to$15.4 & 0.0$\to$0.2 \\
+RoBERTa (OpenAI) & 0.3$\to$3.0 & 1.1$\to$6.6 & 1.8$\to$16.6 & 4.3$\to$25.6 & 3.2$\to$21.8 \\
+DeBERTa (HC3) & 0.2$\to$3.7 & 0.3$\to$7.2 & 0.8$\to$13.9 & 3.7$\to$31.7 & 9.0$\to$50.6 \\
+Desklib v1.01 & 0.0$\to$2.1 & 0.3$\to$3.5 & 0.6$\to$7.2 & 3.2$\to$20.1 & 0.8$\to$9.6 \\
+\bottomrule
+\end{tabular}
